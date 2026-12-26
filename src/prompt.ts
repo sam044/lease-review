@@ -14,6 +14,12 @@ Recording charges:
 - Rent paid in advance, such as the first or last month's rent, is still rent and not another charge.
 - Don't work out amounts. Record only what is written.
 
+When the lease doesn't settle a charge, record it as needs_review with the reason. That covers:
+- a charge whose amount is set out in a document that isn't attached, or isn't given at all
+- clauses that contradict each other. List every clause involved in related_clause_ids
+
+When a clause applies only to some renters, ask with ask_renter whether this renter is one of them. Ask only for facts the renter would know about themselves, and only when the lease doesn't already answer. Never ask the renter what the lease says or how much a charge is. If they don't know, the charge needs review.
+
 You can call several tools at once. When every clause has been covered, stop.`;
 
 export function leaseMessage(clauses: Clause[]): string {

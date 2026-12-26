@@ -1,4 +1,4 @@
-import { reviewLease, type AskRenter, type ReviewOptions } from "../src/review";
+import { reviewLease, type AskRenter, type RenterQuestion, type ReviewOptions } from "../src/review";
 import type { FakeClaude, ToolCall } from "./fake-claude";
 
 export const nobodyToAsk: AskRenter = async (q) => {
@@ -14,6 +14,7 @@ export function charge(patch: Record<string, unknown>): ToolCall {
   return [
     "record_charge",
     {
+      standing: "stated",
       name: "Rent",
       category: "base_rent",
       clause_id: "1",
@@ -21,7 +22,29 @@ export function charge(patch: Record<string, unknown>): ToolCall {
       amount: 1200,
       timing: "monthly",
       basis: "per_unit",
+      applies: "always",
+      reason: "",
+      related_clause_ids: [],
       ...patch,
     },
   ];
+}
+
+// A record_charge call for a charge the lease doesn't settle.
+export const unsettled = (patch: Record<string, unknown>): ToolCall =>
+  charge({ standing: "needs_review", quote: "", amount: 0, ...patch });
+
+export function askRenter(patch: Record<string, unknown>): ToolCall {
+  return ["ask_renter", { question: "Will you?", clause_id: "2", quote: "", charge_name: "Fee", category: "other", ...patch }];
+}
+
+// Answers questions in order, and keeps what was asked.
+export function renter(...answers: (string | null)[]) {
+  const asked: RenterQuestion[] = [];
+  const ask: AskRenter = async (q) => {
+    asked.push(q);
+    if (asked.length > answers.length) throw new Error(`Unexpected question: ${q.question}`);
+    return answers[asked.length - 1];
+  };
+  return { ask, asked };
 }

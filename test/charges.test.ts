@@ -110,6 +110,19 @@ describe("accepting charges", () => {
     expect(report.scheduled).toHaveLength(1);
   });
 
+  it("keeps an accepted charge when a later, sloppier copy of it is refused", async () => {
+    const bad = charge({ amount: 1250 });
+    const { report } = await review(LEASE, fakeClaude([[charge({})], [bad], [bad]]));
+    expect(report.scheduled).toHaveLength(1);
+    expect(report.needsReview).toEqual([]);
+  });
+
+  it("lists a refused charge once however often it is tried again", async () => {
+    const bad = charge({ name: "$95 Pool fee", amount: 95 });
+    const { report } = await review(LEASE, fakeClaude([[bad], [bad], [bad]]));
+    expect(report.needsReview).toHaveLength(1);
+  });
+
   it("marks a charge needs review when the lease gives it two amounts, and shows both clauses", async () => {
     const lease = `${LEASE}\n\n3. Payment. Rent of $1,300 is due on the first.`;
     const { report } = await review(lease, fakeClaude([[

@@ -33,6 +33,14 @@ export function cite(clauses: Clause[], clauseId: string, quote: string): Checke
   };
 }
 
+// Whether a text Claude wrote gives a dollar amount or percentage that none of
+// the given lease passages contain, such as a figure the renter guessed.
+export function addsAnAmount(text: string, passages: string[]): boolean {
+  const money = (s: string) => numbersIn(s).filter((n) => n.unit === "dollars" || n.unit === "percent");
+  const written = passages.flatMap((p) => numbersIn(p));
+  return money(text).some((n) => !written.some((w) => sameAmount(w.value, n.value)));
+}
+
 // Null when the amount is written in the quote; otherwise why it isn't accepted.
 export function amountProblem(value: number, quote: string): string | null {
   const numbers = numbersIn(quote);

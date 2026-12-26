@@ -1,10 +1,11 @@
-import type { Charge, Ledger, NeedsReview } from "./ledger";
+import type { Charge, Ledger, NeedsReview, Question } from "./ledger";
 
 export interface Report {
   complete: boolean;
   incompleteReason: string | null;
   scheduled: Charge[];
   needsReview: NeedsReview[];
+  questions: Question[];
 }
 
 export function buildReport(ledger: Ledger, incompleteReason: string | null): Report {
@@ -13,5 +14,6 @@ export function buildReport(ledger: Ledger, incompleteReason: string | null): Re
     incompleteReason,
     scheduled: ledger.charges,
     needsReview: ledger.needsReview,
+    questions: ledger.questions,
   };
 }

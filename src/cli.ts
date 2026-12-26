@@ -6,6 +6,7 @@ import { LeaseFileError, readLeaseFile } from "./lease-file";
 import { DEFAULT_MODEL } from "./models";
 import { renderReport, renderUsage } from "./render";
 import { reviewLease } from "./review";
+import { terminalRenter } from "./terminal";
 
 const HELP = `Usage: npm run review -- <lease.txt|lease.md> [options]
 
@@ -45,7 +46,9 @@ async function main(): Promise<number> {
 
   const lease = await readLeaseFile(path);
   console.error("Sending the full text of this lease to Anthropic, whose Claude model reads it...\n");
-  const { report, usage } = await reviewLease(lease, new Anthropic(), async () => null, { model: values.model });
+  const renter = terminalRenter();
+  const { report, usage } = await reviewLease(lease, new Anthropic(), renter.ask, { model: values.model })
+    .finally(renter.close);
 
   const text = renderReport(report);
   console.log(text);

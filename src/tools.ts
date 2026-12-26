@@ -5,25 +5,40 @@ import { z } from "zod";
 import { FeeCategory } from "../vendor/true-cost/types";
 import type { Clause } from "./clauses";
 import type { Ledger } from "./ledger";
+import type { AskRenter } from "./review";
 
 const SearchLease = z.strictObject({
   query: z.string().describe("Words to look for, such as 'parking' or 'late payment'."),
 });
 
 const RecordCharge = z.strictObject({
+  standing: z.enum(["stated", "needs_review"]).describe("needs_review when the lease's text doesn't settle that the charge exists or how much it is; otherwise stated."),
   name: z.string().describe("Short plain name for the charge, such as 'Trash fee'. Use a different name for each charge."),
   category: FeeCategory,
   clause_id: z.string().describe("ID of the clause that states the charge, exactly as given in the lease."),
-  quote: z.string().describe("Words copied exactly from that clause, in one unbroken piece, that state the charge and include its amount."),
-  amount: z.number().describe("The dollar amount written in the quote. Never a figure you worked out."),
+  quote: z.string().describe("Words copied exactly from that clause, in one unbroken piece, that state the charge and include its amount. Empty for needs_review."),
+  amount: z.number().describe("The dollar amount written in the quote. Never a figure you worked out or the renter gave you. 0 for needs_review."),
   timing: z.enum(["one_time", "monthly", "per_semester", "annual"]).describe("How often the charge is paid."),
   basis: z.enum(["per_unit", "per_person"]).describe("per_person only if the lease charges each resident separately; otherwise per_unit."),
+  applies: z.enum(["always", "depends_on_renter"]).describe("depends_on_renter when the clause applies only to some renters, such as those under 21. Ask with ask_renter first, and record the charge only if the answer means it applies."),
+  reason: z.string().describe("For needs_review: what the lease leaves unsettled, in one or two sentences to the renter. Otherwise empty."),
+  related_clause_ids: z.array(z.string()).describe("For needs_review: IDs of any other clauses involved, such as the one that contradicts this. Otherwise empty."),
 });
 export type RecordCharge = z.infer<typeof RecordCharge>;
+
+const AskRenterInput = z.strictObject({
+  question: z.string().describe("One short, plain question about the renter's own situation."),
+  clause_id: z.string().describe("ID of the clause that makes you ask."),
+  quote: z.string().describe("Words copied exactly from that clause that the answer matters for."),
+  charge_name: z.string().describe("Name of the charge the answer affects. Use the same name when you record it."),
+  category: FeeCategory.describe("Category of that charge."),
+});
+export type AskRenterInput = z.infer<typeof AskRenterInput>;
 
 export interface ToolContext {
   clauses: Clause[];
   ledger: Ledger;
+  askRenter: AskRenter;
 }
 
 export interface ToolResult {
@@ -46,9 +61,15 @@ const TOOLS: Record<string, Tool<unknown>> = {
   }),
   record_charge: tool({
     description:
-      "Record one fixed-dollar charge the renter will pay. It is accepted only if the clause exists, the quote is in it word for word, and the amount is in the quote. If it is refused, you may correct it once.",
+      "Record one fixed-dollar charge the renter will pay, or one the lease leaves unsettled. A stated charge is accepted only if the clause exists, the quote is in it word for word, and the amount is in the quote. If it is refused, you may correct it once. Needs review is final.",
     input: RecordCharge,
     run: (input, { ledger }) => ledger.record(input),
+  }),
+  ask_renter: tool({
+    description:
+      "Ask the renter for a fact about their situation that a clause depends on, and wait for the answer. The renter may not know. An answer never settles what the lease says.",
+    input: AskRenterInput,
+    run: (input, { ledger, askRenter }) => ledger.ask(input, askRenter),
   }),
 };
 

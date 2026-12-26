@@ -1,6 +1,6 @@
 // Turns a report into Markdown that also reads well in a terminal.
 import type { Citation } from "./citations";
-import type { Charge, NeedsReview } from "./ledger";
+import type { Charge, NeedsReview, Question } from "./ledger";
 import type { Report } from "./report";
 import type { Usage } from "./usage";
 
@@ -31,6 +31,9 @@ const chargeLine = (c: Charge) =>
 const reviewLine = (c: NeedsReview) =>
   [`- **${c.name}**: ${c.reason}`, ...c.clauses.map((s) => `  ${s.label}:\n${quoted(s.text)}`)].join("\n");
 
+const questionLine = (q: Question) =>
+  `- ${q.question} **${q.answer ?? "You weren't sure."}**\n  Asked because of ${source(q.citation)}:\n${quoted(q.citation.quote)}`;
+
 const section = (title: string, lines: string[], empty: string) =>
   `## ${title}\n\n${lines.length ? lines.join("\n\n") : empty}`;
 
@@ -39,13 +42,14 @@ export function renderReport(report: Report): string {
   if (!report.complete) {
     parts.push(`**INCOMPLETE REPORT.** ${report.incompleteReason} Charges may be missing below, so don't rely on this report.`);
   }
-  parts.push(section("Charges you will pay", report.scheduled.map(chargeLine), "None found."));
+  parts.push(section("Charges you will pay", report.scheduled.map(chargeLine), report.complete ? "None found." : "None recorded before the review stopped."));
   if (report.needsReview.length) {
     parts.push(section("Needs review", [
       "The lease doesn't settle these. Ask the landlord about them before you sign.",
       ...report.needsReview.map(reviewLine),
     ], ""));
   }
+  if (report.questions.length) parts.push(section("What you were asked", report.questions.map(questionLine), ""));
   return parts.join("\n\n") + "\n";
 }
 

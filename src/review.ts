@@ -39,7 +39,7 @@ const MAX_TOKENS = 16_000;
 export async function reviewLease(
   lease: string,
   claude: ClaudeClient,
-  _askRenter: AskRenter,
+  askRenter: AskRenter,
   { model = DEFAULT_MODEL, effort = "medium", maxTurns = 30 }: ReviewOptions = {},
 ): Promise<Review> {
   const clauses = splitClauses(lease);
@@ -96,7 +96,7 @@ export async function reviewLease(
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       for (const block of response.content) {
         if (block.type !== "tool_use") continue;
-        const { ok, message } = await runTool(block.name, block.input, { clauses, ledger });
+        const { ok, message } = await runTool(block.name, block.input, { clauses, ledger, askRenter });
         results.push({ type: "tool_result", tool_use_id: block.id, content: message, ...(ok ? {} : { is_error: true }) });
       }
       messages.push({ role: "user", content: results });
