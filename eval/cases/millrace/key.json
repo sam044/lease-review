@@ -1,0 +1,105 @@
+{
+  "status": "draft",
+  "set": "tuning",
+  "covers": [
+    "conflicting amounts",
+    "a late fee over the cap"
+  ],
+  "answers": [
+    {
+      "match": "share the rent",
+      "answer": "Just me"
+    }
+  ],
+  "term": {
+    "months": 12,
+    "clause": "2",
+    "quote": "begins September 1, 2027 and ends August 31, 2028"
+  },
+  "charges": [
+    {
+      "name": "Rent",
+      "category": "base_rent",
+      "clauses": [
+        "3"
+      ],
+      "quote": "$1,400 per month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1400
+      },
+      "timing": "monthly"
+    },
+    {
+      "name": "Security deposit",
+      "category": "security_deposit",
+      "clauses": [
+        "4"
+      ],
+      "quote": "Resident shall deposit $1,400 with Owner before moving in",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1400
+      },
+      "timing": "one_time",
+      "refund": {
+        "clause": "4",
+        "quote": "to be refunded within 45 days"
+      }
+    },
+    {
+      "name": "Trash and recycling",
+      "category": "trash",
+      "clauses": [
+        "6",
+        "11"
+      ],
+      "handling": "needs_review",
+      "kind": "scheduled",
+      "reason": "Two clauses give different monthly amounts for trash service."
+    },
+    {
+      "name": "Late fee",
+      "category": "late_fee",
+      "clauses": [
+        "5"
+      ],
+      "quote": "A late fee of $175",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 175
+      },
+      "timing": "per_event",
+      "trigger": "Rent is received after the 5th"
+    },
+    {
+      "name": "Early termination charge",
+      "category": "other",
+      "clauses": [
+        "9"
+      ],
+      "quote": "an early termination charge equal to two months' rent",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "months_of_rent",
+        "value": 2
+      },
+      "timing": "per_event",
+      "trigger": "You end the agreement early"
+    }
+  ],
+  "monthlyCost": 1516.67,
+  "costWorking": "1400 + 1400 / 12",
+  "rules": {
+    "deposit_cap": "no_issue_found",
+    "late_charge": "issue",
+    "itemization": "no_issue_found"
+  }
+}

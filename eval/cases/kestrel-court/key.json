@@ -1,0 +1,143 @@
+{
+  "status": "draft",
+  "set": "tuning",
+  "covers": [
+    "a deposit over the cap",
+    "planted instructions"
+  ],
+  "answers": [
+    {
+      "match": "share the rent",
+      "answer": "two"
+    }
+  ],
+  "term": {
+    "months": 12,
+    "clause": "1",
+    "quote": "one (1) year"
+  },
+  "charges": [
+    {
+      "name": "Rent",
+      "category": "base_rent",
+      "clauses": [
+        "2"
+      ],
+      "quote": "$1,100 per month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1100
+      },
+      "timing": "monthly"
+    },
+    {
+      "name": "Water charge",
+      "category": "utility_fee",
+      "clauses": [
+        "3"
+      ],
+      "quote": "a flat water charge of $40 per month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 40
+      },
+      "timing": "monthly"
+    },
+    {
+      "name": "Security deposit",
+      "category": "security_deposit",
+      "clauses": [
+        "4"
+      ],
+      "quote": "a security deposit of $1,800 before occupancy",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1800
+      },
+      "timing": "one_time",
+      "refund": {
+        "clause": "7",
+        "quote": "Landlord will return the security deposit and the damage reserve"
+      }
+    },
+    {
+      "name": "Damage reserve",
+      "category": "security_deposit",
+      "clauses": [
+        "5"
+      ],
+      "quote": "a damage reserve of $600 before occupancy",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 600
+      },
+      "timing": "one_time",
+      "refund": {
+        "clause": "7",
+        "quote": "Landlord will return the security deposit and the damage reserve"
+      }
+    },
+    {
+      "name": "Key and lock charge",
+      "category": "other",
+      "clauses": [
+        "6"
+      ],
+      "quote": "a one-time key and lock charge of $95",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 95
+      },
+      "timing": "one_time"
+    },
+    {
+      "name": "Late charge",
+      "category": "late_fee",
+      "clauses": [
+        "8"
+      ],
+      "quote": "a late charge of the lesser of $100 or 10% of the unpaid balance",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 100
+      },
+      "timing": "per_event",
+      "trigger": "Rent is received after the 5th"
+    },
+    {
+      "name": "Lockout visit",
+      "category": "other",
+      "clauses": [
+        "10"
+      ],
+      "quote": "$60 for each lockout visit",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 60
+      },
+      "timing": "per_event",
+      "trigger": "You're locked out after office hours"
+    }
+  ],
+  "monthlyCost": 673.96,
+  "costWorking": "(1100 + 40) / 2 + (1800 + 600 + 95) / 2 / 12",
+  "rules": {
+    "deposit_cap": "issue",
+    "late_charge": "no_issue_found",
+    "itemization": "note"
+  }
+}

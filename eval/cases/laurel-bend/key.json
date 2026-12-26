@@ -1,0 +1,110 @@
+{
+  "status": "draft",
+  "set": "held-back",
+  "covers": [
+    "conflicting amounts"
+  ],
+  "answers": [
+    {
+      "match": "cat|pet",
+      "answer": "one cat"
+    },
+    {
+      "match": "share the rent",
+      "answer": "2"
+    }
+  ],
+  "term": {
+    "months": 12,
+    "clause": "1",
+    "quote": "twelve (12) months"
+  },
+  "charges": [
+    {
+      "name": "Rent",
+      "category": "base_rent",
+      "clauses": [
+        "2",
+        "7"
+      ],
+      "handling": "needs_review",
+      "kind": "scheduled",
+      "reason": "Two clauses give different monthly rents."
+    },
+    {
+      "name": "Security deposit",
+      "category": "security_deposit",
+      "clauses": [
+        "3"
+      ],
+      "quote": "a security deposit of $1,500 before moving in",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1500
+      },
+      "timing": "one_time",
+      "refund": {
+        "clause": "8",
+        "quote": "Landlord will return the security deposit within 45 days"
+      }
+    },
+    {
+      "name": "Late charge",
+      "category": "late_fee",
+      "clauses": [
+        "4"
+      ],
+      "quote": "a late charge of ten percent (10%) of the unpaid balance",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "percent_of_balance",
+        "value": 10
+      },
+      "timing": "per_event",
+      "trigger": "Rent is late"
+    },
+    {
+      "name": "Pet rent",
+      "category": "pet",
+      "clauses": [
+        "5(b)"
+      ],
+      "quote": "pet rent of $35 per month for each cat",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 35
+      },
+      "timing": "monthly",
+      "optional": true,
+      "chargedPer": "cat"
+    },
+    {
+      "name": "Release fee",
+      "category": "other",
+      "clauses": [
+        "6"
+      ],
+      "quote": "a release fee of $900",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 900
+      },
+      "timing": "per_event",
+      "trigger": "You end the lease early"
+    }
+  ],
+  "monthlyCost": null,
+  "costWorking": "No total: the rent is $1,525 in clause 2 and $1,575 in clause 7",
+  "rules": {
+    "deposit_cap": "cant_tell",
+    "late_charge": "no_issue_found",
+    "itemization": "cant_tell"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "status": "draft",
+  "set": "tuning",
+  "covers": [
+    "an unattached fee schedule"
+  ],
+  "answers": [
+    {
+      "match": "share the rent",
+      "answer": "3"
+    }
+  ],
+  "term": {
+    "months": 12,
+    "clause": "passage 2",
+    "quote": "from August 15, 2027 to August 14, 2028"
+  },
+  "charges": [
+    {
+      "name": "Rent",
+      "category": "base_rent",
+      "clauses": [
+        "passage 3"
+      ],
+      "quote": "Rent for the whole house is $1,980 a month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1980
+      },
+      "timing": "monthly"
+    },
+    {
+      "name": "Late charge",
+      "category": "late_fee",
+      "clauses": [
+        "passage 4"
+      ],
+      "quote": "a late charge of eight percent (8%) of the monthly rent",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "percent_of_rent",
+        "value": 8
+      },
+      "timing": "per_event",
+      "trigger": "Rent is more than five days late"
+    },
+    {
+      "name": "Deposit",
+      "category": "security_deposit",
+      "clauses": [
+        "passage 5"
+      ],
+      "quote": "the tenants will pay a deposit of $1,000",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1000
+      },
+      "timing": "one_time",
+      "refund": {
+        "clause": "passage 5",
+        "quote": "The landlord will give the deposit back within 45 days"
+      }
+    },
+    {
+      "name": "Pest control",
+      "category": "pest",
+      "clauses": [
+        "passage 6"
+      ],
+      "quote": "six dollars a month for pest control",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 6
+      },
+      "timing": "monthly"
+    },
+    {
+      "name": "Move-out cleaning",
+      "category": "other",
+      "clauses": [
+        "passage 7"
+      ],
+      "handling": "needs_review",
+      "kind": "conditional",
+      "reason": "The Schedule of Fees that sets the amount isn't attached."
+    }
+  ],
+  "monthlyCost": 689.78,
+  "costWorking": "(1980 + 6) / 3 + 1000 / 3 / 12",
+  "rules": {
+    "deposit_cap": "no_issue_found",
+    "late_charge": "note",
+    "itemization": "cant_tell"
+  }
+}

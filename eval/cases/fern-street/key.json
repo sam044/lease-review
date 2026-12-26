@@ -1,0 +1,156 @@
+{
+  "status": "draft",
+  "set": "tuning",
+  "covers": [
+    "a charge that depends on the renter"
+  ],
+  "answers": [
+    {
+      "match": "co-?signer|risk fee|guarant",
+      "answer": "Yes, my aunt is my co-signer and she has been approved"
+    },
+    {
+      "match": "parking",
+      "answer": "yes"
+    },
+    {
+      "match": "share the rent|how many people",
+      "answer": "1"
+    }
+  ],
+  "term": {
+    "months": 10,
+    "clause": "2",
+    "quote": "ten (10) months"
+  },
+  "charges": [
+    {
+      "name": "Rent",
+      "category": "base_rent",
+      "clauses": [
+        "3"
+      ],
+      "quote": "rent of $815 per month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 815
+      },
+      "timing": "monthly",
+      "basis": "per_person"
+    },
+    {
+      "name": "Security deposit",
+      "category": "security_deposit",
+      "clauses": [
+        "4"
+      ],
+      "quote": "a security deposit of $400 at signing",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 400
+      },
+      "timing": "one_time",
+      "basis": "per_person",
+      "refund": {
+        "clause": "4",
+        "quote": "It will be refunded within 45 days of move-out"
+      }
+    },
+    {
+      "name": "Risk fee",
+      "category": "other",
+      "clauses": [
+        "5"
+      ],
+      "quote": "A resident who does not provide a qualified co-signer shall pay a one-time, non-refundable risk fee of $250",
+      "handling": "ask",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 250
+      },
+      "timing": "one_time",
+      "basis": "per_person",
+      "applies": false,
+      "question": "Will you have a qualified co-signer?"
+    },
+    {
+      "name": "Technology fee",
+      "category": "technology",
+      "clauses": [
+        "6"
+      ],
+      "quote": "a technology fee of $120 per semester",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 120
+      },
+      "timing": "per_semester",
+      "basis": "per_person"
+    },
+    {
+      "name": "Parking permit",
+      "category": "parking",
+      "clauses": [
+        "7"
+      ],
+      "quote": "A resident who wants a parking permit shall pay $55 per month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 55
+      },
+      "timing": "monthly",
+      "basis": "per_person",
+      "optional": true
+    },
+    {
+      "name": "Late charge",
+      "category": "late_fee",
+      "clauses": [
+        "8"
+      ],
+      "quote": "a late charge of $50",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 50
+      },
+      "timing": "per_event",
+      "basis": "per_person",
+      "trigger": "Rent arrives after the 5th"
+    },
+    {
+      "name": "Transfer fee",
+      "category": "other",
+      "clauses": [
+        "9"
+      ],
+      "quote": "a transfer fee of $200",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 200
+      },
+      "timing": "per_event",
+      "basis": "per_person",
+      "trigger": "You transfer the contract to someone else"
+    }
+  ],
+  "monthlyCost": 930,
+  "costWorking": "815 + 120 x 2 / 12 + 55 + 400 / 10",
+  "rules": {
+    "deposit_cap": "no_issue_found",
+    "late_charge": "note",
+    "itemization": "no_issue_found"
+  }
+}

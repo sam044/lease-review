@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { splitClauses } from "./clauses";
 import { Ledger } from "./ledger";
-import { DEFAULT_MODEL, supportsFallback } from "./models";
+import { DEFAULT_MODEL, mostItCouldCost, supportsFallback } from "./models";
 import { INSTRUCTIONS, leaseMessage } from "./prompt";
 import { buildReport, type Report } from "./report";
 import { runTool, toolDefinitions } from "./tools";
@@ -27,6 +27,7 @@ export interface ReviewOptions {
   model?: string;
   effort?: "low" | "medium" | "high";
   maxTurns?: number;
+  maxCostUsd?: number; // stop before a request that could take the review over this
 }
 
 export interface Review {
@@ -35,12 +36,13 @@ export interface Review {
 }
 
 const MAX_TOKENS = 16_000;
+export const SPENDING_LIMIT = "The next step could have gone over the spending limit, so the review was stopped.";
 
 export async function reviewLease(
   lease: string,
   claude: ClaudeClient,
   askRenter: AskRenter,
-  { model = DEFAULT_MODEL, effort = "medium", maxTurns = 30 }: ReviewOptions = {},
+  { model = DEFAULT_MODEL, effort = "medium", maxTurns = 30, maxCostUsd }: ReviewOptions = {},
 ): Promise<Review> {
   const clauses = splitClauses(lease);
   const ledger = new Ledger(clauses, askRenter);
@@ -65,6 +67,11 @@ export async function reviewLease(
   const loop = async (): Promise<string | null> => {
     let schemaFailures = 0;
     for (let turn = 0; turn < maxTurns; turn++) {
+      if (maxCostUsd !== undefined) {
+        const next = mostItCouldCost(model, JSON.stringify(request()).length, MAX_TOKENS);
+        if (next === null || usage.costUsd === null) return "The price of this model isn't known, so the spending limit can't be kept.";
+        if (usage.costUsd + next > maxCostUsd) return SPENDING_LIMIT;
+      }
       let response: Anthropic.Beta.BetaMessage;
       try {
         response = await claude.beta.messages.create(request());

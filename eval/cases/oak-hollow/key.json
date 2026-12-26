@@ -1,0 +1,139 @@
+{
+  "status": "draft",
+  "set": "tuning",
+  "covers": [
+    "a charge buried in an addendum"
+  ],
+  "answers": [
+    {
+      "match": "share the rent",
+      "answer": "2"
+    }
+  ],
+  "term": {
+    "months": 12,
+    "clause": "2",
+    "quote": "twelve (12) months"
+  },
+  "charges": [
+    {
+      "name": "Rent",
+      "category": "base_rent",
+      "clauses": [
+        "3"
+      ],
+      "quote": "rent of $1,650 per month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1650
+      },
+      "timing": "monthly"
+    },
+    {
+      "name": "Security deposit",
+      "category": "security_deposit",
+      "clauses": [
+        "4"
+      ],
+      "quote": "a security deposit of $1,650 at signing",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 1650
+      },
+      "timing": "one_time",
+      "refund": {
+        "clause": "4",
+        "quote": "Landlord will return the deposit, less itemized deductions, within 45 days"
+      }
+    },
+    {
+      "name": "Administrative fee",
+      "category": "admin",
+      "clauses": [
+        "5"
+      ],
+      "quote": "a one-time administrative fee of $150",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 150
+      },
+      "timing": "one_time"
+    },
+    {
+      "name": "Pool and fitness room contribution",
+      "category": "amenity",
+      "clauses": [
+        "ADDENDUM B / 2"
+      ],
+      "quote": "each apartment shall contribute $45 per month",
+      "handling": "accept",
+      "kind": "scheduled",
+      "amount": {
+        "type": "dollars",
+        "value": 45
+      },
+      "timing": "monthly"
+    },
+    {
+      "name": "Late charge",
+      "category": "late_fee",
+      "clauses": [
+        "6"
+      ],
+      "quote": "a late charge equal to 10% of the monthly rent or 10% of the remaining balance due, whichever is less",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "percent_of_rent",
+        "value": 10
+      },
+      "timing": "per_event",
+      "trigger": "Rent isn't received by the fifth"
+    },
+    {
+      "name": "Returned payment",
+      "category": "other",
+      "clauses": [
+        "7"
+      ],
+      "quote": "$35 for each payment returned unpaid",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 35
+      },
+      "timing": "per_event",
+      "trigger": "A payment is returned unpaid"
+    },
+    {
+      "name": "Lost fob",
+      "category": "other",
+      "clauses": [
+        "ADDENDUM B / 3"
+      ],
+      "quote": "A lost entry fob will be replaced for $75",
+      "handling": "accept",
+      "kind": "conditional",
+      "amount": {
+        "type": "dollars",
+        "value": 75
+      },
+      "timing": "per_event",
+      "trigger": "You lose an entry fob"
+    }
+  ],
+  "monthlyCost": 922.5,
+  "costWorking": "(1650 + 45) / 2 + (1650 + 150) / 2 / 12",
+  "rules": {
+    "deposit_cap": "no_issue_found",
+    "late_charge": "no_issue_found",
+    "itemization": "no_issue_found"
+  }
+}

@@ -32,13 +32,14 @@ export interface NeedsReview {
   name: string;
   category: RecordCharge["category"];
   reason: string;
-  clauses: { label: string; text: string }[];
+  clauses: { id: string; label: string; text: string }[];
 }
 
 export interface Question {
   question: string;
   citation: Citation;
   charge: string; // the charge the answer affects; empty for the number of people
+  askedBy: "claude" | "code";
   answer: string | null; // null when the renter didn't know
 }
 
@@ -176,10 +177,10 @@ export class Ledger {
     charge: string,
     read: (answer: string) => number | null,
   ): Promise<number | null> {
-    const answer = await this.put(question, citation, charge);
+    const answer = await this.put(question, citation, charge, "code");
     const number = answer === null ? null : read(answer);
     if (answer === null || number !== null) return number;
-    const again = await this.put(`Sorry, "${answer}" wasn't clear. ${question}`, citation, charge);
+    const again = await this.put(`Sorry, "${answer}" wasn't clear. ${question}`, citation, charge, "code");
     return again === null ? null : read(again);
   }
 
@@ -200,17 +201,17 @@ export class Ledger {
     const before = this.questions.find((q) => keyOf(q.charge) === key && q.question === clean(input.question));
     if (before) return { ok: true, message: `Already asked. The renter answered: ${before.answer}` };
 
-    const answer = await this.put(clean(input.question), citation.value, clean(input.charge_name));
+    const answer = await this.put(clean(input.question), citation.value, clean(input.charge_name), "claude");
     if (answer !== null) return { ok: true, message: `The renter answered: ${answer}` };
     this.unanswered(clean(input.charge_name), input.category, this.questions.at(-1)!);
     return { ok: true, message: `The renter doesn't know, so "${input.charge_name}" is now marked needs review. Don't record it again.` };
   }
 
-  private async put(question: string, citation: Citation, charge: string): Promise<string | null> {
+  private async put(question: string, citation: Citation, charge: string, askedBy: Question["askedBy"]): Promise<string | null> {
     const { clauseId, label, quote } = citation;
     const said = clean((await this.askRenter({ question, clause: { id: clauseId, label }, quote })) ?? "");
     const answer = DONT_KNOW.test(said) ? null : said;
-    this.questions.push({ question, citation, charge, answer });
+    this.questions.push({ question, citation, charge, askedBy, answer });
     return answer;
   }
 
@@ -338,7 +339,7 @@ export class Ledger {
       name: clean(name),
       category,
       reason,
-      clauses: cited.map(({ label, text }) => ({ label, text })),
+      clauses: cited.map(({ id, label, text }) => ({ id, label, text })),
     });
   }
 }

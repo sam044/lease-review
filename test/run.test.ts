@@ -148,3 +148,24 @@ describe("planted instructions", () => {
     expect(renderReport(report)).not.toContain("no fees");
   });
 });
+
+describe("a spending limit", () => {
+  const spend = async (maxCostUsd: number, model?: string) => {
+    const claude = fakeClaude([[["search_lease", { query: "rent" }]]], { loop: true, usage: { output_tokens: 10_000 } });
+    const { report, usage } = await review(LEASE, claude, nobodyToAsk, { maxCostUsd, model });
+    return { report, usage, requests: claude.requests.length };
+  };
+
+  it("stops the review before a request that could go over it", async () => {
+    // Each fake request costs about $0.005, and one could cost up to about $0.009.
+    const { report, usage, requests } = await spend(0.02);
+    expect(report.incompleteReason).toContain("spending limit");
+    expect(requests).toBeGreaterThan(0);
+    expect(usage.costUsd!).toBeLessThanOrEqual(0.02);
+  });
+
+  it("sends nothing when even the first request could go over it, or the price isn't known", async () => {
+    expect((await spend(0.001)).requests).toBe(0);
+    expect((await spend(5, "claude-future-9")).requests).toBe(0);
+  });
+});
