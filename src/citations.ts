@@ -1,0 +1,49 @@
+// Checks a citation against the lease. Nothing Claude says about a charge is
+// accepted until its clause exists, its quote is in that clause, and its amount
+// is in that quote.
+import type { Clause } from "./clauses";
+import { findQuote, numbersIn, oneLine, sameAmount } from "./text";
+
+export interface Citation {
+  clauseId: string;
+  label: string;
+  ours: boolean;
+  page: number | null;
+  quote: string; // the lease's own characters, not Claude's copy of them
+}
+
+export type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
+export const refuse = (reason: string) => ({ ok: false, reason }) as const;
+
+export function cite(clauses: Clause[], clauseId: string, quote: string): Checked<Citation> {
+  const clause = clauses.find((c) => c.id === clauseId);
+  if (!clause) return refuse(`There is no clause "${clauseId}" in this lease.`);
+  const span = findQuote(quote, clause.text);
+  if (!span) return refuse(`The quoted words are not in ${clause.label}.`);
+  const line = clause.text.slice(0, span.start).split("\n").length - 1;
+  return {
+    ok: true,
+    value: {
+      clauseId: clause.id,
+      label: clause.label,
+      ours: clause.ours,
+      page: clause.linePages[line],
+      quote: oneLine(clause.text.slice(span.start, span.end)),
+    },
+  };
+}
+
+// Null when the amount is written in the quote; otherwise why it isn't accepted.
+export function amountProblem(value: number, quote: string): string | null {
+  const numbers = numbersIn(quote);
+  const conflict = numbers.some((n, i) => {
+    const next = numbers[i + 1];
+    return n.words && next && !next.words && !sameAmount(n.value, next.value) &&
+      /^\s*(?:dollars\s*)?\(\s*$/i.test(quote.slice(n.end, next.start));
+  });
+  if (conflict) return "The quoted words give one amount in words and another in digits.";
+
+  const dollars = numbers.filter((n) => n.unit === "dollars");
+  const candidates = dollars.length ? dollars : numbers.filter((n) => n.unit === "none");
+  return candidates.some((n) => sameAmount(n.value, value)) ? null : "The amount is not in the quoted words.";
+}

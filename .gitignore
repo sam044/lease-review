@@ -1,0 +1,12 @@
+node_modules/
+
+# Keys
+.env
+.env.*
+!.env.example
+
+# Real leases and reports about them never go in git
+private/
+
+# Eval output, until results are chosen for publishing
+eval/runs/

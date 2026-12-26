@@ -1,0 +1,26 @@
+{
+  "name": "lease-review",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads a Virginia residential lease and reports every charge it can make the renter pay, tied to the lease's own words.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "review": "tsx src/cli.ts",
+    "eval": "tsx eval/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
