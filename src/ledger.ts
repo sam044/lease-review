@@ -1,10 +1,12 @@
 // What has been established about the lease so far. The report is built from
 // this, never from what Claude says at the end.
 import type { Clause } from "./clauses";
+import { unsettledCost } from "./cost";
+import { termProblem } from "./lease-term";
 import { addsAnAmount, amountProblem, cite, refuse, type Checked, type Citation } from "./citations";
 import type { AskRenter } from "./review";
-import type { AskRenterInput, RecordCharge } from "./tools";
-import { oneLine, printable, sameAmount } from "./text";
+import type { AskRenterInput, CalculateCost, RecordCharge } from "./tools";
+import { numbersIn, oneLine, printable, sameAmount } from "./text";
 
 export interface Charge {
   name: string;
@@ -13,7 +15,15 @@ export interface Charge {
   timing: RecordCharge["timing"];
   basis: RecordCharge["basis"];
   citation: Citation;
+  refund: Citation | null; // where the lease says it is refundable
+  optional: boolean;
+  chargedPer: string | null; // "vehicle", when it is charged for each of something
+  quantity: number | null; // how many the renter needs; null when not asked
 }
+
+export type Term =
+  | { settled: true; months: number; citation: Citation }
+  | { settled: false; reason: string };
 
 export interface NeedsReview {
   name: string;
@@ -25,7 +35,7 @@ export interface NeedsReview {
 export interface Question {
   question: string;
   citation: Citation;
-  charge: string; // the charge the answer affects
+  charge: string; // the charge the answer affects; empty for the number of people
   answer: string | null; // null when the renter didn't know
 }
 
@@ -45,9 +55,13 @@ export class Ledger {
   readonly charges: Charge[] = [];
   readonly needsReview: NeedsReview[] = [];
   readonly questions: Question[] = [];
+  term: Term | null = null;
+  people: number | null = null; // sharing the rent; null when not known
+  private askedPeople = false;
+  private termRefused = false;
   private readonly rejected = new Map<string, Rejection>();
 
-  constructor(readonly clauses: Clause[]) {}
+  constructor(readonly clauses: Clause[], private readonly askRenter: AskRenter) {}
 
   record(input: RecordCharge): { ok: boolean; message: string } {
     const key = keyOf(input.name);
@@ -68,6 +82,7 @@ export class Ledger {
 
     const same = this.charges.find((c) => keyOf(c.name) === key);
     if (same && sameAmount(same.amount.value, checked.value.amount.value) && same.timing === checked.value.timing) {
+      same.refund ??= checked.value.refund;
       return { ok: true, message: `"${input.name}" was already recorded.` };
     }
     if (same) {
@@ -83,13 +98,86 @@ export class Ledger {
 
     this.settle(key, checked.value);
     this.charges.push(checked.value);
-    return { ok: true, message: `Recorded "${checked.value.name}" from ${checked.value.citation.label}.` };
+    const unrefunded = input.refund_quote && !checked.value.refund
+      ? " It isn't labelled refundable, because the refund quote isn't in that clause or doesn't say so."
+      : "";
+    return { ok: true, message: `Recorded "${checked.value.name}" from ${checked.value.citation.label}.${unrefunded}` };
   }
 
-  async ask(input: AskRenterInput, askRenter: AskRenter): Promise<{ ok: boolean; message: string }> {
+  // The lease's length, held to the same checks as a charge.
+  recordTerm(input: CalculateCost): { ok: boolean; message: string } {
+    if (this.term && !this.term.settled) {
+      return { ok: true, message: "The lease's length already needs review, and that is final." };
+    }
+    if (input.lease_months === 0) {
+      this.term = { settled: false, reason: clean(input.reason) || "The lease doesn't settle it." };
+      return { ok: true, message: "The lease's length is marked needs review." };
+    }
+    const citation = cite(this.clauses, input.clause_id, input.quote);
+    const problem = citation.ok ? termProblem(input.lease_months, citation.value.quote) : citation.reason;
+    if (!citation.ok || problem) {
+      if (this.term) return { ok: false, message: `Refused: ${problem} The length already recorded still stands.` };
+      if (!this.termRefused) {
+        this.termRefused = true;
+        return { ok: false, message: `Not accepted: ${problem} You may correct it once.` };
+      }
+      this.term = { settled: false, reason: "It could not be tied to the lease's words." };
+      return { ok: false, message: `Not accepted: ${problem} The lease's length is now marked needs review.` };
+    }
+    if (this.term && this.term.months !== input.lease_months) {
+      const reason = `${this.term.citation.label} and ${citation.value.label} give different lengths.`;
+      this.term = { settled: false, reason };
+      return { ok: true, message: `${reason} The lease's length is now marked needs review.` };
+    }
+    this.term ??= { settled: true, months: input.lease_months, citation: citation.value };
+    return { ok: true, message: "The lease's length is recorded." };
+  }
+
+  // Asks what only the renter knows and the cost depends on. Nothing is asked
+  // when the lease itself allows no total.
+  async askForCost(): Promise<void> {
+    if (unsettledCost(this).length) return;
+    await this.askPeople(this.charges.filter((c) => !c.optional && !c.chargedPer));
+    for (const charge of [...this.charges]) {
+      if (charge.quantity !== null || !(charge.optional || charge.chargedPer)) continue;
+      const question = charge.chargedPer
+        ? `"${charge.name}" is charged for each ${charge.chargedPer}. How many will you have? (0 if none)`
+        : `"${charge.name}" is optional. Will you need it? (yes or no)`;
+      charge.quantity = await this.putForNumber(question, charge.citation, charge.name, charge.chargedPer ? readCount : readYesNo);
+      if (charge.quantity === null) this.unanswered(charge.name, charge.category, this.questions.at(-1)!);
+    }
+    await this.askPeople(this.charges.filter((c) => c.quantity !== 0));
+  }
+
+  // Only matters when a charge is for the whole home, and so is shared.
+  private async askPeople(charges: Charge[]): Promise<void> {
+    const shared = charges.filter((c) => c.basis === "per_unit");
+    const because = shared.find((c) => c.category === "base_rent") ?? shared[0];
+    if (!because || this.askedPeople) return;
+    this.askedPeople = true;
+    this.people = await this.putForNumber("How many people, including you, will share the rent?", because.citation, "", readPeople);
+  }
+
+  private async putForNumber(
+    question: string,
+    citation: Citation,
+    charge: string,
+    read: (answer: string) => number | null,
+  ): Promise<number | null> {
+    const answer = await this.put(question, citation, charge);
+    const number = answer === null ? null : read(answer);
+    if (answer === null || number !== null) return number;
+    const again = await this.put(`Sorry, "${answer}" wasn't clear. ${question}`, citation, charge);
+    return again === null ? null : read(again);
+  }
+
+  async ask(input: AskRenterInput): Promise<{ ok: boolean; message: string }> {
     const key = keyOf(input.charge_name);
     if (!input.question.trim() || !input.charge_name.trim()) {
       return { ok: false, message: "Not asked: give both a question and the name of the charge it affects." };
+    }
+    if (/how many (?:people|persons|tenants|residents|roommates|occupants)/i.test(input.question)) {
+      return { ok: false, message: "Not asked: calculate_cost asks the renter how many people will share the rent." };
     }
     if (this.isUnsettled(key)) {
       return { ok: false, message: `Not asked: "${input.charge_name}" needs review, and the renter's answer can't change that.` };
@@ -100,15 +188,15 @@ export class Ledger {
     const before = this.questions.find((q) => keyOf(q.charge) === key && q.question === clean(input.question));
     if (before) return { ok: true, message: `Already asked. The renter answered: ${before.answer}` };
 
-    const answer = await this.put(clean(input.question), citation.value, clean(input.charge_name), askRenter);
+    const answer = await this.put(clean(input.question), citation.value, clean(input.charge_name));
     if (answer !== null) return { ok: true, message: `The renter answered: ${answer}` };
     this.unanswered(clean(input.charge_name), input.category, this.questions.at(-1)!);
     return { ok: true, message: `The renter doesn't know, so "${input.charge_name}" is now marked needs review. Don't record it again.` };
   }
 
-  private async put(question: string, citation: Citation, charge: string, askRenter: AskRenter): Promise<string | null> {
+  private async put(question: string, citation: Citation, charge: string): Promise<string | null> {
     const { clauseId, label, quote } = citation;
-    const said = clean((await askRenter({ question, clause: { id: clauseId, label }, quote })) ?? "");
+    const said = clean((await this.askRenter({ question, clause: { id: clauseId, label }, quote })) ?? "");
     const answer = DONT_KNOW.test(said) ? null : said;
     this.questions.push({ question, citation, charge, answer });
     return answer;
@@ -151,6 +239,13 @@ export class Ledger {
     const problem = amountProblem(input.amount, citation.value.quote);
     if (problem) return refuse(problem);
     if (addsAnAmount(input.name, [citation.value.quote])) return refuse("The name gives an amount that isn't in the quoted words.");
+    const chargedPer = clean(input.charged_per).toLowerCase();
+    if (/^(?:person|tenant|resident|occupant|lessee|month|year)s?$/.test(chargedPer)) {
+      return refuse("charged_per is for things like vehicles or pets. Use basis or timing for people and time.");
+    }
+    if (chargedPer && !this.clauses.find((c) => c.id === input.clause_id)!.text.toLowerCase().includes(chargedPer)) {
+      return refuse(`The clause doesn't mention "${chargedPer}".`);
+    }
     return {
       ok: true,
       value: {
@@ -160,8 +255,21 @@ export class Ledger {
         timing: input.timing,
         basis: input.basis,
         citation: citation.value,
+        refund: this.refund(input),
+        optional: input.applies === "renter_chooses",
+        chargedPer: chargedPer || null,
+        quantity: null,
       },
     };
+  }
+
+  // A charge is only called refundable where the lease says so.
+  private refund(input: RecordCharge): Citation | null {
+    const citation = cite(this.clauses, input.refund_clause_id, input.refund_quote);
+    if (!citation.ok) return null;
+    const { quote } = citation.value;
+    const denied = /non-?\s?refundable|\b(?:not|never|no)\b[^.;]*\b(?:refund|return)/i.test(quote);
+    return /refund|return/i.test(quote) && !denied ? citation.value : null;
   }
 
   private reject(key: string, input: RecordCharge, reason: string) {
@@ -210,6 +318,20 @@ export class Ledger {
     });
   }
 }
+
+const YES = /^(?:y|yes|yeah|yep|sure|i do|i will|we do|we will)\b/i;
+const NO = /^(?:n|no|none|nope|i don'?t|i won'?t|we don'?t|we won'?t)\b/i;
+
+const wholeNumber = (answer: string): number | null => {
+  const [first] = numbersIn(answer);
+  return first && Number.isInteger(first.value) ? first.value : null;
+};
+const readCount = (answer: string) => wholeNumber(answer) ?? (NO.test(answer) ? 0 : null);
+const readYesNo = (answer: string) => (NO.test(answer) ? 0 : YES.test(answer) ? 1 : null);
+const readPeople = (answer: string) => {
+  const people = wholeNumber(answer) ?? (/\b(?:just|only) me\b|\bmyself\b|\balone\b/i.test(answer) ? 1 : null);
+  return people && people <= 20 ? people : null;
+};
 
 const clean = (text: string) => printable(oneLine(text));
 // A refused charge's name could carry the very amount that was refused.

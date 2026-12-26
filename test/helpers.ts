@@ -25,6 +25,9 @@ export function charge(patch: Record<string, unknown>): ToolCall {
       applies: "always",
       reason: "",
       related_clause_ids: [],
+      charged_per: "",
+      refund_clause_id: "",
+      refund_quote: "",
       ...patch,
     },
   ];
@@ -47,4 +50,8 @@ export function renter(...answers: (string | null)[]) {
     return answers[asked.length - 1];
   };
   return { ask, asked };
+}
+
+export function calculateCost(patch: Record<string, unknown> = {}): ToolCall {
+  return ["calculate_cost", { lease_months: 12, clause_id: "2", quote: "twelve (12) months", reason: "", ...patch }];
 }

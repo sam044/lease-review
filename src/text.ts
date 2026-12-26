@@ -112,6 +112,14 @@ export function numbersIn(text: string): WrittenNumber[] {
 
 export const sameAmount = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
+export const dollars = (n: number) =>
+  n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+
 // Removes control characters, so neither a lease nor a reply can drive the terminal.
 export function printable(text: string): string {
   return text.replace(/[\u0000-\u0008\u000b\u000e-\u001f\u007f-\u009f]/g, "");

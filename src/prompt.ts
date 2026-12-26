@@ -20,7 +20,9 @@ When the lease doesn't settle a charge, record it as needs_review with the reaso
 
 When a clause applies only to some renters, ask with ask_renter whether this renter is one of them. Ask only for facts the renter would know about themselves, and only when the lease doesn't already answer. Never ask the renter what the lease says or how much a charge is. If they don't know, the charge needs review.
 
-You can call several tools at once. When every clause has been covered, stop.`;
+Once every charge is recorded, call calculate_cost with the lease's length.
+
+You can call several tools at once. When every clause has been covered and the cost is worked out, stop.`;
 
 export function leaseMessage(clauses: Clause[]): string {
   return `<lease>\n${clauses.map(clauseBlock).join("\n")}\n</lease>`;

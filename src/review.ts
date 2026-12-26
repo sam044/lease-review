@@ -43,7 +43,7 @@ export async function reviewLease(
   { model = DEFAULT_MODEL, effort = "medium", maxTurns = 30 }: ReviewOptions = {},
 ): Promise<Review> {
   const clauses = splitClauses(lease);
-  const ledger = new Ledger(clauses);
+  const ledger = new Ledger(clauses, askRenter);
   let usage = noUsage();
 
   // Only ever added to: earlier turns go back exactly as they were.
@@ -96,7 +96,7 @@ export async function reviewLease(
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       for (const block of response.content) {
         if (block.type !== "tool_use") continue;
-        const { ok, message } = await runTool(block.name, block.input, { clauses, ledger, askRenter });
+        const { ok, message } = await runTool(block.name, block.input, { clauses, ledger });
         results.push({ type: "tool_result", tool_use_id: block.id, content: message, ...(ok ? {} : { is_error: true }) });
       }
       messages.push({ role: "user", content: results });
@@ -106,6 +106,8 @@ export async function reviewLease(
 
   const incomplete = await loop();
   ledger.finish();
+  // Charges recorded since the cost was last worked out may raise new questions.
+  if (incomplete === null) await ledger.askForCost();
   return { report: buildReport(ledger, incomplete), usage };
 }
 

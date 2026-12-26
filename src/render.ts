@@ -2,15 +2,8 @@
 import type { Citation } from "./citations";
 import type { Charge, NeedsReview, Question } from "./ledger";
 import type { Report } from "./report";
+import { dollars } from "./text";
 import type { Usage } from "./usage";
-
-export const dollars = (n: number) =>
-  n.toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
 
 const TIMING: Record<Charge["timing"], string> = {
   one_time: "once",
@@ -24,9 +17,43 @@ const source = (c: Citation) =>
 
 const quoted = (text: string) => text.split("\n").map((l) => `  > ${l}`.trimEnd()).join("\n");
 
-const chargeLine = (c: Charge) =>
-  `- **${c.name}**: ${dollars(c.amount.value)} ${TIMING[c.timing]}${c.basis === "per_person" ? " per person" : ""}\n` +
-  `  ${source(c.citation)}:\n${quoted(c.citation.quote)}`;
+const chargeLine = (c: Charge) => {
+  const notes = [
+    c.basis === "per_person" ? " per person" : "",
+    c.chargedPer ? ` for each ${c.chargedPer}` : "",
+    c.optional ? " (optional)" : "",
+    c.refund ? " (refundable)" : "",
+  ].join("");
+  const cited = [c.citation, ...(c.refund ? [c.refund] : [])].map((s) => `  ${source(s)}:\n${quoted(s.quote)}`);
+  return [`- **${c.name}**: ${dollars(c.amount.value)} ${TIMING[c.timing]}${notes}`, ...cited].join("\n");
+};
+
+function costSection(report: Report): string {
+  const { cost, leftOut } = report;
+  const lines: string[] = [];
+  if (!cost.available) {
+    lines.push("**No monthly cost can be given.**", ...cost.reasons.map((r) => `- ${r}`));
+  } else {
+    const people = cost.people === null ? "" : `, with ${cost.people} ${cost.people === 1 ? "person" : "people"} sharing`;
+    const spread = "One-time charges are spread over the lease.";
+    lines.push(
+      `**${dollars(cost.perPerson)} per person per month**, over ${cost.months} months${people}. ${spread}`,
+      "",
+      `- Rent: ${dollars(cost.rent)}`,
+      ...cost.lines.map((l) => {
+        const charge = report.scheduled.find((c) => c.name === l.name)!;
+        const many = (charge.quantity ?? 1) > 1 ? `${charge.quantity} × ${dollars(charge.amount.value)}` : null;
+        const how = [many, l.note, l.refundable ? "refundable" : null].filter(Boolean).join("; ");
+        return `- ${l.name}: ${dollars(l.monthly)}${how ? ` (${how})` : ""}`;
+      }),
+      "",
+      `Over the whole lease: ${dollars(cost.leaseTotal)} per person. The lease's length is from ${source(cost.term)}:`,
+      quoted(cost.term.quote),
+    );
+  }
+  if (leftOut.length) lines.push("", "Left out of the monthly cost:", ...leftOut.map((c) => `- ${c.name}: ${c.why}`));
+  return `## Monthly cost\n\n${lines.join("\n")}`;
+}
 
 const reviewLine = (c: NeedsReview) =>
   [`- **${c.name}**: ${c.reason}`, ...c.clauses.map((s) => `  ${s.label}:\n${quoted(s.text)}`)].join("\n");
@@ -42,6 +69,7 @@ export function renderReport(report: Report): string {
   if (!report.complete) {
     parts.push(`**INCOMPLETE REPORT.** ${report.incompleteReason} Charges may be missing below, so don't rely on this report.`);
   }
+  parts.push(costSection(report));
   parts.push(section("Charges you will pay", report.scheduled.map(chargeLine), report.complete ? "None found." : "None recorded before the review stopped."));
   if (report.needsReview.length) {
     parts.push(section("Needs review", [
