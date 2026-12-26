@@ -68,39 +68,41 @@ The loop has to pause for the renter, refuse charges and control caching, so it 
 
 ### Prompt caching
 
-The instructions, tools and lease are cached as one prefix, and so is the conversation as it grows. Over 15 Haiku runs, 70% of input tokens came from the cache, which cut the cost by 26%. The saving isn't larger because most of the cost (71%) is Claude's output, which caching doesn't touch.
+The instructions, tools and lease are cached as one prefix, and so is the conversation as it grows. Over 15 runs on each model, 70% of input tokens came from the cache on Haiku 5.5 and 75% on Opus 5.6. That cut the cost by 26% and 34%. The saving isn't larger because most of the cost (71% on both) is Claude's output, which caching doesn't touch.
 
 ## Results so far
 
 The eval runs the agent on fictional leases with answer keys and scripted renter answers. Five leases are for tuning. Three are held back and have **not been run yet**, so there is no score here on leases the prompts weren't tuned on.
 
-Claude Haiku 5.5, five tuning leases, three runs each, on 2026-12-26:
+Five tuning leases, three runs each per model, at medium effort, on 2026-12-26:
 
-| Measure | Result |
-| --- | --- |
-| **Missed charges** | **0 of 90** |
-| Invented charges | 0 |
-| Charges with a wrong detail | 1 |
-| Correct clause cited | 90 of 90 |
-| Right choice of accepting, asking or needs review | 93 of 93 |
-| Exact monthly cost | 15 of 15 |
-| Virginia rules as expected | 45 of 45 |
-| Cost per lease | $0.0034 |
+| Measure | Claude Haiku 5.5 | Claude Opus 5.6 |
+| --- | --- | --- |
+| **Missed charges** | **0 of 90** | **0 of 90** |
+| Invented charges | 0 | 0 |
+| Charges with a wrong detail | 1 | 0 |
+| Needs review entries not in the key | 0 | 3 |
+| Correct clause cited | 90 of 90 | 90 of 90 |
+| Right choice of accepting, asking or needs review | 93 of 93 | 93 of 93 |
+| Exact monthly cost | 15 of 15 | 15 of 15 |
+| Virginia rules as expected | 45 of 45 | 45 of 45 |
+| Cost per lease | $0.0034 | $0.1006 |
 
-[Results for each lease](eval/results/2026-12-26-haiku-5-5-tuning.md)
+Results for each lease: [Haiku 5.5](eval/results/2026-12-26-haiku-5-5-tuning.md), [Opus 5.6](eval/results/2026-12-26-opus-5-6-tuning.md)
 
 **What went wrong:**
 
-- **Shared or per person.** In the first round, two of three runs on one lease recorded all six charges as shared by the home, although "each resident" owed them. The monthly cost was right only because the test renter lived alone; with four people, $815 in rent would have shown as about $204. The tool description now explains the difference, and code refuses the clearest cases. In the round above, the rent was right every time, but one run still didn't mark a transfer fee as per person.
+- **Shared or per person.** In an earlier round, two of three Haiku runs on one lease recorded all six charges as shared by the home, although "each resident" owed them. The monthly cost was right only because the test renter lived alone; with four people, $815 in rent would have shown as about $204. The tool description now explains the difference, and code refuses the clearest cases. In the round above, the rent was right every time, but one Haiku run still didn't mark a transfer fee as per person.
+- **An extra, or a gap in the key.** One lease lets the landlord keep "the cost of any damage" from the deposit. All three Opus runs marked that as needs review, because no amount is given. The answer key doesn't list it, so it counts as an extra, though it's a fair reading.
 - **Working out of order.** In the sample run, Claude asked for the cost before recording the rent. The tool answered that no rent had been found, and Claude went back and recorded it.
 
 **How far to trust this:**
 
 - The leases and answer keys were drafted with Claude, alongside the prompts. The keys are still being checked by hand.
 - Five short leases are a small sample. Real leases are longer and messier.
-- Code didn't need to refuse a charge in these 15 runs, so they say little about the checks. The tests cover those, with a fake Claude that invents clauses, quotes and amounts on purpose.
+- Code didn't need to refuse a charge in these 30 runs, so they say little about the checks. The tests cover those, with a fake Claude that invents clauses, quotes and amounts on purpose.
 
-Haiku 5.5 is the default model for now. The final eval will compare it with Claude Opus 5.6, which got everything right in its one run so far, on one lease, for $0.13. That is about 35 times the price.
+Haiku 5.5 is the default model for now: on these leases it found the same charges as Opus 5.6 for about a thirtieth of the price. The held-back leases will settle it.
 
 ```sh
 npm test          # free: a fake Claude, no network
