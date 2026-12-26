@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -6,9 +6,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { DEFAULT_MODEL } from "../src/models";
 import { loadCases } from "./cases";
 import { claudeFromKey } from "./fake";
-import { runEval, summarize } from "./run";
+import { rescore, runEval, summarize, type RunResult } from "./run";
 
 const HELP = `Usage: npm run eval -- [options]
+       npm run eval -- --score <folder>...
 
 Runs the review on the test leases and scores it. Free by default: a stand-in
 for Claude answers from the key, which checks the keys and the eval itself.
@@ -19,6 +20,8 @@ for Claude answers from the key, which checks the keys and the eval itself.
   --runs <n>         Times to run each lease (default: 1)
   --set <name>       tuning, held-back or all (default: tuning if live, otherwise all)
   --case <name>      Run one lease
+  --score            Score runs already saved in the given folders against the
+                     keys as they are now. Free
   --help             Show this message`;
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -31,6 +34,7 @@ function fail(message: string): never {
 function readArgs() {
   try {
     return parseArgs({
+      allowPositionals: true,
       options: {
         live: { type: "boolean", default: false },
         limit: { type: "string" },
@@ -38,17 +42,37 @@ function readArgs() {
         runs: { type: "string", default: "1" },
         set: { type: "string" },
         case: { type: "string" },
+        score: { type: "boolean", default: false },
         help: { type: "boolean" },
       },
-    }).values;
+    });
   } catch (error) {
     return fail((error as Error).message);
   }
 }
 
-const args = readArgs();
+const headingFor = (model: string) => model === "stand-in"
+  ? "# Eval against a stand-in for Claude\n\nThis checks the answer keys and the eval, not Claude."
+  : `# Eval on ${model}`;
+
+async function scoreSaved(folders: string[]): Promise<void> {
+  const paths = await Promise.all(folders.map(async (folder) =>
+    (await readdir(folder)).filter((f) => f.endsWith(".json")).map((f) => join(folder, f))));
+  const saved = await Promise.all(paths.flat().map(async (p): Promise<RunResult> => JSON.parse(await readFile(p, "utf8"))));
+  const results = rescore(saved, await loadCases(join(here, "cases")));
+  for (const model of new Set(results.map((r) => r.model))) {
+    console.log(`${headingFor(model)}\n\n${summarize(results.filter((r) => r.model === model))}\n`);
+  }
+}
+
+const { values: args, positionals } = readArgs();
 if (args.help) {
   console.log(HELP);
+  process.exit(0);
+}
+if (args.score !== positionals.length > 0) fail(args.score ? "--score needs a folder of saved runs." : `Unexpected "${positionals[0]}".`);
+if (args.score) {
+  await scoreSaved(positionals);
   process.exit(0);
 }
 const runs = Number(args.runs);
@@ -75,6 +99,7 @@ const { results, spentUsd, stoppedEarly } = await runEval({
   runs,
   model: args.model,
   limitUsd,
+  standIn: !claude,
   claudeFor: (c) => claude ?? claudeFromKey(c),
   onResult: async (r) => {
     await writeFile(join(folder, `${r.case}-${r.run}.json`), JSON.stringify(r, null, 2));
@@ -82,10 +107,9 @@ const { results, spentUsd, stoppedEarly } = await runEval({
   },
 });
 
-const heading = args.live ? `# Eval on ${args.model}` : "# Eval against a stand-in for Claude\n\nThis checks the answer keys and the eval, not Claude.";
 const planned = cases.length * runs;
 const cut = stoppedEarly ? `\n\n**Stopped at the spending limit after ${results.length} of ${planned} runs.**` : "";
-const text = `${heading}${cut}\n\n${summarize(results)}\n\nSpent: $${spentUsd.toFixed(4)}\n`;
+const text = `${headingFor(claude ? args.model : "stand-in")}${cut}\n\n${summarize(results)}\n\nSpent: $${spentUsd.toFixed(4)}\n`;
 await writeFile(join(folder, "summary.md"), text);
 console.log(`\n${text}`);
 console.error(`Saved to ${folder}`);

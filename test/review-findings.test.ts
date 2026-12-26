@@ -92,6 +92,40 @@ describe("a needs review charge under a slightly different name", () => {
     });
 });
 
+describe("a charge the lease puts on each resident", () => {
+  const LEASE = "1. Rent. Each resident shall pay rent of $815 per month.\n\n2. Term. twelve (12) months.";
+  const rent = { quote: "Each resident shall pay rent of $815 per month", amount: 815 };
+
+  it("isn't split between the people sharing", async () => {
+    const claude = fakeClaude([
+      [charge({ ...rent, basis: "per_unit" })],
+      [charge({ ...rent, basis: "per_person" }), calculateCost()],
+    ]);
+    const { report } = await review(LEASE, claude);
+    expect(resultsAfter(claude, 0)[0]).toMatchObject({ isError: true, text: expect.stringContaining("each resident") });
+    expect(report.cost).toMatchObject({ perPerson: 815 });
+  });
+  it("needs review when that isn't put right", async () => {
+    const wrong = charge({ ...rent, basis: "per_unit" });
+    const { report } = await review(LEASE, fakeClaude([[wrong], [wrong], [calculateCost()]]));
+    expect(report.scheduled).toEqual([]);
+    expect(report.needsReview.map((c) => c.name)).toEqual(["Rent"]);
+  });
+  it.each(["Rent, per tenant: $815", "$815 for each occupant", "Each student agrees to pay $815"])("is recognised in %j", async (quote) => {
+    const claude = fakeClaude([[charge({ quote, amount: 815 })]]);
+    await review(`1. ${quote}.`, claude);
+    expect(resultsAfter(claude, 0)[0].isError).toBe(true);
+  });
+  it.each([
+    "Rent is $2,400 per month. Each tenant is liable for the whole amount.",
+    "The tenants, jointly, and each tenant shall pay $2,400 per month.",
+  ])("isn't seen in %j", async (quote) => {
+    const claude = fakeClaude([[charge({ quote, amount: 2400 })]]);
+    await review(`1. ${quote}`, claude);
+    expect(resultsAfter(claude, 0)[0].isError).toBe(false);
+  });
+});
+
 describe("numbers that aren't the charge's amount", () => {
   it("are refused", async () => {
     const lease = "1. Parking. A parking fee set out in Schedule 12 is due.\n\n2. Repairs. A 15% administrative markup applies to the cost of any repair.";

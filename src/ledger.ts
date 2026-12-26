@@ -6,7 +6,7 @@ import { unsettledCost } from "./cost";
 import { doesntKnow, readCount, readPeople, readYesNo } from "./answers";
 import { termProblem } from "./lease-term";
 import { nameWords, namesOverlap, shareWord } from "./names";
-import { addsAnAmount, amountProblem, cite, inWords, refuse, type Checked, type Citation } from "./citations";
+import { addsAnAmount, amountProblem, chargesEachResident, cite, inWords, refuse, type Checked, type Citation } from "./citations";
 import type { AskRenter } from "./review";
 import type { AskRenterInput, CalculateCost, RecordCharge, ToolResult } from "./tools";
 import { oneLine, printable, sameAmount } from "./text";
@@ -263,6 +263,9 @@ export class Ledger {
     const amount: Amount = { type: input.amount_type, value: input.amount };
     const problem = amountProblem(amount, citation.value.quote);
     if (problem) return refuse(problem);
+    if (input.basis === "per_unit" && chargesEachResident(citation.value.quote)) {
+      return refuse("The quoted words have each resident pay this amount, so it isn't shared by the home. Its basis is per_person.");
+    }
     if (addsAnAmount(input.name, [citation.value.quote])) return refuse("The name gives an amount that isn't in the quoted words.");
     const clause = this.clauses.find((c) => c.id === input.clause_id)!;
     if (addsAnAmount(input.trigger, [clause.text])) return refuse("The trigger gives an amount that isn't in the clause.");

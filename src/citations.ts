@@ -44,6 +44,14 @@ export function addsAnAmount(text: string, passages: string[]): boolean {
   return money(text).some((n) => !written.some((w) => sameAmount(w.value, n.value)));
 }
 
+// Whether a quote has each resident pay the amount, so it isn't shared.
+export function chargesEachResident(quote: string): boolean {
+  const resident = "(?:resident|tenant|person|occupant|roommate|student|lessee|renter|adult)";
+  const pays = "(?:(?:shall|must|will|agrees to)\\s+(?:each\\s+)?)?(?:pays?|owes?)";
+  return new RegExp(`\\b(?:per|for (?:each|every))\\s+${resident}\\b|\\b(?:each|every)\\s+${resident}\\s+${pays}\\b`, "i").test(quote) &&
+    !/\bjoint(?:ly)?\b/i.test(quote);
+}
+
 // What comes before a number that names something, such as "Schedule 12" or "May 1".
 const NOT_MONEY =
   /(?:\b(?:schedule|exhibit|addendum|appendix|attachment|rider|section|clause|paragraph|article|page|unit|apartment|apt|suite|building|line|item|form|no|number|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?|[§#])\s*$/i;
