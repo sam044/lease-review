@@ -29,4 +29,6 @@ Each `key.json` holds:
 - `monthlyCost`: per person, to the cent, with `costWorking` showing the sum. `null` when no total should be given.
 - `rules`: the expected result of each Virginia rule.
 
+After correcting a key, `npm run eval -- --score <folder>` scores the runs saved in that folder again, for free. If the lease or the renter's answers changed, those runs have to be done again.
+
 `npm run eval` with no options runs every lease against a stand-in for Claude that answers from the key. It is free, and anything short of a perfect score means a key doesn't fit its lease.

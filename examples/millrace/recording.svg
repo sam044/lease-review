@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 913 649" width="913" height="649" role="img" aria-label="A terminal running a lease review: it asks how many people will share the rent, then prints the report.">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;fill:#d6deeb;white-space:pre}
+.p{fill:#7fdbca}.i{fill:#ffeb95}
+.t0{animation:t0 40s infinite step-end}@keyframes t0{0%{opacity:0}1.25%{opacity:1}100%{opacity:1}}
+.t1{animation:t1 40s infinite step-end}@keyframes t1{0%{opacity:0}2.05%{opacity:1}100%{opacity:1}}
+.t2{animation:t2 40s infinite step-end}@keyframes t2{0%{opacity:0}2.85%{opacity:1}100%{opacity:1}}
+.t3{animation:t3 40s infinite step-end}@keyframes t3{0%{opacity:0}3.65%{opacity:1}100%{opacity:1}}
+.t4{animation:t4 40s infinite step-end}@keyframes t4{0%{opacity:0}4.45%{opacity:1}100%{opacity:1}}
+.t5{animation:t5 40s infinite step-end}@keyframes t5{0%{opacity:0}6.00%{opacity:1}100%{opacity:1}}
+.t6{animation:t6 40s infinite step-end}@keyframes t6{0%{opacity:0}11.00%{opacity:1}100%{opacity:1}}
+.t7{animation:t7 40s infinite step-end}@keyframes t7{0%{opacity:0}15.50%{opacity:1}100%{opacity:1}}
+.t8{animation:t8 40s infinite step-end}@keyframes t8{0%{opacity:0}19.00%{opacity:1}100%{opacity:1}}
+#s{animation:s 40s infinite ease-in-out}@keyframes s{0.00%{transform:translateY(0px)}19.25%{transform:translateY(0px)}20.25%{transform:translateY(-171px)}35.00%{transform:translateY(-171px)}36.50%{transform:translateY(-513px)}50.00%{transform:translateY(-513px)}51.50%{transform:translateY(-969px)}67.50%{transform:translateY(-969px)}69.00%{transform:translateY(-1235px)}85.00%{transform:translateY(-1235px)}86.50%{transform:translateY(-1235px)}100.00%{transform:translateY(-1235px)}}
+@media (prefers-reduced-motion:reduce){#s,[class]{animation:none!important}}</style>
+<rect width="913" height="649" rx="10" fill="#011627"/>
+<circle cx="20" cy="20" r="6" fill="#ff5f56"/><circle cx="40" cy="20" r="6" fill="#ffbd2e"/><circle cx="60" cy="20" r="6" fill="#27c93f"/>
+<svg x="0" y="38" width="913" height="597"><g id="s">
+<text x="18" y="14.25" xml:space="preserve"><tspan class="p">$ </tspan><tspan class="i t0">npm </tspan><tspan class="i t1">run </tspan><tspan class="i t2">review </tspan><tspan class="i t3">-- </tspan><tspan class="i t4">eval/cases/millrace/lease.md</tspan></text>
+<text x="18" y="52.25" xml:space="preserve"><tspan class="t5">Sending the full text of this lease to Anthropic, whose Claude model reads it...</tspan></text>
+<text x="18" y="109.25" xml:space="preserve"><tspan class="t6">How many people, including you, will share the rent?</tspan></text>
+<text x="18" y="128.25" xml:space="preserve"><tspan class="t6">  Asked because of clause 3: "Resident agrees to pay $1,400 per month, due on the first."</tspan></text>
+<text x="18" y="147.25" xml:space="preserve"><tspan class="t6">  Type your answer, or press Enter if you don't know: </tspan><tspan class="i t7">Just me</tspan></text>
+<text x="18" y="185.25" xml:space="preserve"><tspan class="t8"># Lease review</tspan></text>
+<text x="18" y="223.25" xml:space="preserve"><tspan class="t8">## Monthly cost</tspan></text>
+<text x="18" y="261.25" xml:space="preserve"><tspan class="t8">**$1,516.67 per person per month**, over 12 months, with 1 person sharing. One-time charges are spread</tspan></text>
+<text x="18" y="280.25" xml:space="preserve"><tspan class="t8">over the lease.</tspan></text>
+<text x="18" y="318.25" xml:space="preserve"><tspan class="t8">- Rent: $1,400</tspan></text>
+<text x="18" y="337.25" xml:space="preserve"><tspan class="t8">- Security deposit: $116.67 ($1,400 ÷ 12 mo; refundable)</tspan></text>
+<text x="18" y="375.25" xml:space="preserve"><tspan class="t8">Over the whole lease: $18,200 per person. The lease's length is from clause 2, page 1:</tspan></text>
+<text x="18" y="394.25" xml:space="preserve"><tspan class="t8">  &gt; This agreement begins September 1, 2027 and ends August 31, 2028.</tspan></text>
+<text x="18" y="432.25" xml:space="preserve"><tspan class="t8">Left out of the monthly cost:</tspan></text>
+<text x="18" y="451.25" xml:space="preserve"><tspan class="t8">- Trash and recycling fee: needs review</tspan></text>
+<text x="18" y="470.25" xml:space="preserve"><tspan class="t8">- Late rent fee: owed only if something happens</tspan></text>
+<text x="18" y="489.25" xml:space="preserve"><tspan class="t8">- Early termination charge: owed only if something happens</tspan></text>
+<text x="18" y="527.25" xml:space="preserve"><tspan class="t8">## Charges you will pay</tspan></text>
+<text x="18" y="565.25" xml:space="preserve"><tspan class="t8">- **Security deposit**: $1,400 once (refundable)</tspan></text>
+<text x="18" y="584.25" xml:space="preserve"><tspan class="t8">  clause 4, page 1:</tspan></text>
+<text x="18" y="603.25" xml:space="preserve"><tspan class="t8">  &gt; Resident shall deposit $1,400 with Owner before moving in</tspan></text>
+<text x="18" y="622.25" xml:space="preserve"><tspan class="t8">  clause 4, page 1:</tspan></text>
+<text x="18" y="641.25" xml:space="preserve"><tspan class="t8">  &gt; to be refunded within 45 days after Resident moves out, less lawful deductions</tspan></text>
+<text x="18" y="679.25" xml:space="preserve"><tspan class="t8">- **Monthly rent**: $1,400 each month</tspan></text>
+<text x="18" y="698.25" xml:space="preserve"><tspan class="t8">  clause 3, page 1:</tspan></text>
+<text x="18" y="717.25" xml:space="preserve"><tspan class="t8">  &gt; Resident agrees to pay $1,400 per month, due on the first.</tspan></text>
+<text x="18" y="755.25" xml:space="preserve"><tspan class="t8">## Charges you could owe if something happens</tspan></text>
+<text x="18" y="793.25" xml:space="preserve"><tspan class="t8">- **Late rent fee**: $175 each time</tspan></text>
+<text x="18" y="812.25" xml:space="preserve"><tspan class="t8">  Due if: Rent is received after the 5th of the month</tspan></text>
+<text x="18" y="831.25" xml:space="preserve"><tspan class="t8">  clause 5, page 1:</tspan></text>
+<text x="18" y="850.25" xml:space="preserve"><tspan class="t8">  &gt; A late fee of $175 will be added to any rent payment received after the 5th of the month.</tspan></text>
+<text x="18" y="888.25" xml:space="preserve"><tspan class="t8">- **Early termination charge**: 2 months' rent ($2,800) each time</tspan></text>
+<text x="18" y="907.25" xml:space="preserve"><tspan class="t8">  Due if: Resident ends the agreement before the end of the term</tspan></text>
+<text x="18" y="926.25" xml:space="preserve"><tspan class="t8">  clause 9, page 2:</tspan></text>
+<text x="18" y="945.25" xml:space="preserve"><tspan class="t8">  &gt; shall pay an early termination charge equal to two months' rent.</tspan></text>
+<text x="18" y="983.25" xml:space="preserve"><tspan class="t8">## Needs review</tspan></text>
+<text x="18" y="1021.25" xml:space="preserve"><tspan class="t8">These aren't settled, for the reason given with each. Ask the landlord about them before you sign.</tspan></text>
+<text x="18" y="1059.25" xml:space="preserve"><tspan class="t8">- **Trash and recycling fee**: Clause 6 sets trash and recycling service at $20 per month, but clause 11</tspan></text>
+<text x="18" y="1078.25" xml:space="preserve"><tspan class="t8">sets the same service at $30 per month. The lease does not settle which amount applies.</tspan></text>
+<text x="18" y="1097.25" xml:space="preserve"><tspan class="t8">  clause 6:</tspan></text>
+<text x="18" y="1116.25" xml:space="preserve"><tspan class="t8">  &gt; 6. TRASH SERVICE. Resident shall pay $20 per month for trash and recycling service.</tspan></text>
+<text x="18" y="1135.25" xml:space="preserve"><tspan class="t8">  clause 11:</tspan></text>
+<text x="18" y="1154.25" xml:space="preserve"><tspan class="t8">  &gt; 11. MONTHLY SERVICES. Together with rent, Resident shall pay the trash and recycling charge of $30</tspan></text>
+<text x="18" y="1173.25" xml:space="preserve"><tspan class="t8">each month.</tspan></text>
+<text x="18" y="1211.25" xml:space="preserve"><tspan class="t8">## Virginia rules</tspan></text>
+<text x="18" y="1249.25" xml:space="preserve"><tspan class="t8">These are questions you could raise with the landlord, not legal advice.</tspan></text>
+<text x="18" y="1287.25" xml:space="preserve"><tspan class="t8">- **Security deposit limit: No issue found.** The deposits come to $1,400, within two months' rent</tspan></text>
+<text x="18" y="1306.25" xml:space="preserve"><tspan class="t8">($2,800).</tspan></text>
+<text x="18" y="1325.25" xml:space="preserve"><tspan class="t8">  [Va. Code § 55.1-1226(A)](https://law.lis.virginia.gov/vacode/title55.1/chapter12/section55.1-1226/)</tspan></text>
+<text x="18" y="1344.25" xml:space="preserve"><tspan class="t8">  clause 4, page 1:</tspan></text>
+<text x="18" y="1363.25" xml:space="preserve"><tspan class="t8">  &gt; Resident shall deposit $1,400 with Owner before moving in</tspan></text>
+<text x="18" y="1401.25" xml:space="preserve"><tspan class="t8">- **Late charge limit: Worth raising.** "Late rent fee" may be above the limit. Virginia limits a late</tspan></text>
+<text x="18" y="1420.25" xml:space="preserve"><tspan class="t8">charge to 10% of the rent or 10% of the balance still owed, whichever is less. Ask how it fits within</tspan></text>
+<text x="18" y="1439.25" xml:space="preserve"><tspan class="t8">10% of the rent ($140).</tspan></text>
+<text x="18" y="1458.25" xml:space="preserve"><tspan class="t8">  [Va. Code § 55.1-1204(E)](https://law.lis.virginia.gov/vacode/title55.1/chapter12/section55.1-1204/)</tspan></text>
+<text x="18" y="1477.25" xml:space="preserve"><tspan class="t8">  clause 5, page 1:</tspan></text>
+<text x="18" y="1496.25" xml:space="preserve"><tspan class="t8">  &gt; A late fee of $175 will be added to any rent payment received after the 5th of the month.</tspan></text>
+<text x="18" y="1534.25" xml:space="preserve"><tspan class="t8">- **First-page list of charges: No issue found.** The statement and the list of charges are on the first</tspan></text>
+<text x="18" y="1553.25" xml:space="preserve"><tspan class="t8">page.</tspan></text>
+<text x="18" y="1572.25" xml:space="preserve"><tspan class="t8">  [Va. Code § 55.1-1204.1](https://law.lis.virginia.gov/vacode/title55.1/chapter12/section55.1-1204.1/)</tspan></text>
+<text x="18" y="1591.25" xml:space="preserve"><tspan class="t8">  passage 2, page 1 (our label; the lease doesn't number this passage):</tspan></text>
+<text x="18" y="1610.25" xml:space="preserve"><tspan class="t8">  &gt; No additional security deposits or rent shall be charged unless they are listed below or</tspan></text>
+<text x="18" y="1629.25" xml:space="preserve"><tspan class="t8">incorporated into this agreement by way of a separate addendum after execution of this rental agreement.</tspan></text>
+<text x="18" y="1667.25" xml:space="preserve"><tspan class="t8">## What you were asked</tspan></text>
+<text x="18" y="1705.25" xml:space="preserve"><tspan class="t8">- How many people, including you, will share the rent? **Just me**</tspan></text>
+<text x="18" y="1724.25" xml:space="preserve"><tspan class="t8">  Asked because of clause 3, page 1:</tspan></text>
+<text x="18" y="1743.25" xml:space="preserve"><tspan class="t8">  &gt; Resident agrees to pay $1,400 per month, due on the first.</tspan></text>
+<text x="18" y="1781.25" xml:space="preserve"><tspan class="t8">Tokens: 36,400 in (27,437 read from cache, 8,951 written to it), 4,308 out, 5 requests</tspan></text>
+<text x="18" y="1800.25" xml:space="preserve"><tspan class="t8">Cost: $0.0035. Estimated without caching: $0.0058</tspan></text>
+</g></svg>
+</svg>

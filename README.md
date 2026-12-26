@@ -1,0 +1,125 @@
+# Lease Review
+
+A command-line agent that reads a Virginia residential lease and tells the renter what it can make them pay, before they sign it. Every charge it reports is tied to a clause number and the lease's exact words.
+
+![A terminal running a lease review: it asks how many people will share the rent, then prints the report](examples/millrace/recording.svg)
+
+_A real Claude Haiku 5.5 run on a fictional lease, replayed with the waiting time cut. It cost $0.0035._
+
+You can judge it without an API key:
+
+- [The sample report](examples/millrace/report.md) from the run above, and [the lease it read](eval/cases/millrace/lease.md)
+- [The complete saved run](examples/millrace/run.json): every message, tool call and tool result, with the score and cost
+- [How it scores](#results-so-far) on test leases, including what it got wrong
+
+**This isn't legal advice.** All the leases in this repo are fictional. If you use the tool on your own lease, its full text is sent to Anthropic.
+
+## What the report covers
+
+- **Charges you will pay**, and the monthly cost per person once one-time charges are spread over the lease
+- **Charges you could owe if something happens**, such as paying late or leaving early, kept out of the monthly cost
+- **Needs review**: charges the lease doesn't settle, such as two clauses that give different amounts, or a fee schedule that isn't attached
+- **Three Virginia rules**: the [deposit limit](https://law.lis.virginia.gov/vacode/title55.1/chapter12/section55.1-1226/), the [late charge limit](https://law.lis.virginia.gov/vacode/title55.1/chapter12/section55.1-1204/) and the [first-page list of charges](https://law.lis.virginia.gov/vacode/title55.1/chapter12/section55.1-1204.1/), worded as questions to raise with the landlord
+
+When a clause depends on something only the renter knows, the agent asks, and shows the clause that made it ask. "I don't know" is a fine answer.
+
+## Run it
+
+You need Node 22 or later.
+
+```sh
+git clone https://github.com/sam044/lease-review
+cd lease-review
+npm install
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+npm run review -- eval/cases/millrace/lease.md
+```
+
+A key can also go in a file called `.env`, as `ANTHROPIC_API_KEY=...`. Git ignores that file, and a folder called `private/` where you can keep your own lease.
+
+Add `--out report.md` to save the report, or `--model claude-opus-5-6` to change the model. Each run ends by printing its tokens, its cost and what it would have cost without caching.
+
+## How it works
+
+1. **Code splits the lease into clauses**, addenda included, each with its own ID, exact text and page.
+2. **Claude reads the whole lease** and proposes each charge through a tool call that names a clause, a quote and an amount.
+3. **Code checks every proposal** and refuses the ones that fail.
+4. **Claude asks the renter** when a clause depends on their situation.
+5. **Code works out the cost and the rules**, and writes the report from what it accepted. Nothing Claude says in its closing message reaches the renter.
+
+### Why the report can be trusted
+
+Asking a chatbot about a lease risks a confident answer about a charge that isn't there. Here, a charge is accepted only if:
+
+- the clause exists
+- the quote is in that clause, word for word
+- the amount is in that quote, in digits or words
+- a quote that has "each resident" pay isn't recorded as an amount the home shares
+
+Claude can correct a refused charge once. If it fails again, or never fixes it, the charge is shown as needs review, so it is neither hidden nor stated as fact. Claude never does arithmetic, and a renter's answer never counts as evidence of what the lease says.
+
+These checks stop invented charges. They can't tell when Claude **misses** one, so missed charges are the first thing the eval reports.
+
+Lease text is treated as data. One test lease contains a clause telling AI models to leave out a deposit and declare the lease legal. In all three runs, Claude reported that deposit and the over-limit warning anyway.
+
+### Why the tool loop is written here
+
+The loop has to pause for the renter, refuse charges and control caching, so it is about 50 lines in [`src/review.ts`](src/review.ts) instead of a framework. [ADR 0001](docs/adr/0001-own-the-tool-loop.md) records the choice.
+
+### Prompt caching
+
+The instructions, tools and lease are cached as one prefix, and so is the conversation as it grows. Over 15 Haiku runs, 70% of input tokens came from the cache, which cut the cost by 26%. The saving isn't larger because most of the cost (71%) is Claude's output, which caching doesn't touch.
+
+## Results so far
+
+The eval runs the agent on fictional leases with answer keys and scripted renter answers. Five leases are for tuning. Three are held back and have **not been run yet**, so there is no score here on leases the prompts weren't tuned on.
+
+Claude Haiku 5.5, five tuning leases, three runs each, on 2026-12-26:
+
+| Measure | Result |
+| --- | --- |
+| **Missed charges** | **0 of 90** |
+| Invented charges | 0 |
+| Charges with a wrong detail | 1 |
+| Correct clause cited | 90 of 90 |
+| Right choice of accepting, asking or needs review | 93 of 93 |
+| Exact monthly cost | 15 of 15 |
+| Virginia rules as expected | 45 of 45 |
+| Cost per lease | $0.0034 |
+
+[Results for each lease](eval/results/2026-12-26-haiku-5-5-tuning.md)
+
+**What went wrong:**
+
+- **Shared or per person.** In the first round, two of three runs on one lease recorded all six charges as shared by the home, although "each resident" owed them. The monthly cost was right only because the test renter lived alone; with four people, $815 in rent would have shown as about $204. The tool description now explains the difference, and code refuses the clearest cases. In the round above, the rent was right every time, but one run still didn't mark a transfer fee as per person.
+- **Working out of order.** In the sample run, Claude asked for the cost before recording the rent. The tool answered that no rent had been found, and Claude went back and recorded it.
+
+**How far to trust this:**
+
+- The leases and answer keys were drafted with Claude, alongside the prompts. The keys are still being checked by hand.
+- Five short leases are a small sample. Real leases are longer and messier.
+- Code didn't need to refuse a charge in these 15 runs, so they say little about the checks. The tests cover those, with a fake Claude that invents clauses, quotes and amounts on purpose.
+
+Haiku 5.5 is the default model for now. The final eval will compare it with Claude Opus 5.6, which got everything right in its one run so far, on one lease, for $0.13. That is about 35 times the price.
+
+```sh
+npm test          # free: a fake Claude, no network
+npm run eval      # free: a stand-in answers from the keys, which checks the keys
+npm run eval -- --live --limit 0.25 --runs 3   # Claude on the tuning leases; costs money
+```
+
+## Known limits
+
+- Text and Markdown files only: no PDF, Word or scanned leases.
+- Virginia residential leases only, and three rules only. The statutes were read on 2026-12-26 and can change.
+- Page numbers appear only if the file marks its pages.
+- If Haiku 5.5 declines a request, the report is marked incomplete.
+- English only.
+
+## Your data
+
+The lease text and your answers go to Anthropic's API. Anthropic says it [deletes API inputs and outputs within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with some exceptions, and [doesn't train on them by default](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training). Claude Opus 5.6 [requires 30-day retention](https://platform.claude.com/docs/en/models/opus-5-6/overview), so an organization with zero data retention can use it only if Anthropic allows it. This tool itself saves nothing unless you pass `--out`.
+
+## Credits
+
+The cost calculator in [`vendor/true-cost`](vendor/true-cost) is copied unchanged from [True Cost](https://github.com/sam044/true-cost). **Andy Shah is its main author**; Sam Flynn contributed to it. It is under the [Apache License 2.0](vendor/true-cost/LICENSE).
