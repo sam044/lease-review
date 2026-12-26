@@ -10,7 +10,7 @@ You can judge it without an API key:
 
 - [The sample report](examples/millrace/report.md) from the run above, and [the lease it read](eval/cases/millrace/lease.md)
 - [The complete saved run](examples/millrace/run.json): every message, tool call and tool result, with the score and cost
-- [How it scores](#results-so-far) on test leases, including what it got wrong
+- [How it scores](#results) on test leases, including what it got wrong
 
 **This isn't legal advice.** All the leases in this repo are fictional. If you use the tool on your own lease, its full text is sent to Anthropic.
 
@@ -68,13 +68,27 @@ The loop has to pause for the renter, refuse charges and control caching, so it 
 
 ### Prompt caching
 
-The instructions, tools and lease are cached as one prefix, and so is the conversation as it grows. Over 15 runs on each model, 70% of input tokens came from the cache on Haiku 5.5 and 75% on Opus 5.6. That cut the cost by 26% and 34%. The saving isn't larger because most of the cost (71% on both) is Claude's output, which caching doesn't touch.
+The instructions, tools and lease are cached as one prefix, and so is the conversation as it grows. Over the 24 final runs on each model, 72% of input tokens came from the cache on Haiku 5.5 and 75% on Opus 5.6. That cut the cost by 28% and 36%. The saving isn't larger because most of the cost (71% on both) is Claude's output, which caching doesn't touch.
 
-## Results so far
+## Results
 
-The eval runs the agent on fictional leases with answer keys and scripted renter answers. Five leases are for tuning. Three are held back and have **not been run yet**, so there is no score here on leases the prompts weren't tuned on.
+The eval runs the agent on eight fictional leases with answer keys and scripted renter answers, three times per lease on each model, at medium effort. The prompts were tuned on five of the leases. The other three were held back, and neither model saw them until the prompts and tools were final. Measured on 2026-12-26.
 
-Five tuning leases, three runs each per model, at medium effort, on 2026-12-26:
+**Held-back leases** (9 runs per model):
+
+| Measure | Claude Haiku 5.5 | Claude Opus 5.6 |
+| --- | --- | --- |
+| **Missed charges** | **0 of 51** | **0 of 51** |
+| Invented charges | 0 | 0 |
+| Charges with a wrong detail | 3 | 0 |
+| Needs review entries not in the key | 0 | 0 |
+| Correct clause cited | 51 of 51 | 51 of 51 |
+| Right choice of accepting, asking or needs review | 50 of 51 | 51 of 51 |
+| Exact monthly cost, or rightly none | 9 of 9 | 9 of 9 |
+| Virginia rules as expected | 27 of 27 | 27 of 27 |
+| Cost per lease | $0.0035 | $0.0996 |
+
+**Tuning leases** (15 runs per model):
 
 | Measure | Claude Haiku 5.5 | Claude Opus 5.6 |
 | --- | --- | --- |
@@ -88,21 +102,23 @@ Five tuning leases, three runs each per model, at medium effort, on 2026-12-26:
 | Virginia rules as expected | 45 of 45 | 45 of 45 |
 | Cost per lease | $0.0034 | $0.1006 |
 
-Results for each lease: [Haiku 5.5](eval/results/2026-12-26-haiku-5-5-tuning.md), [Opus 5.6](eval/results/2026-12-26-opus-5-6-tuning.md)
+Results for each lease: Haiku 5.5 [held-back](eval/results/2026-12-26-haiku-5-5-held-back.md) and [tuning](eval/results/2026-12-26-haiku-5-5-tuning.md), Opus 5.6 [held-back](eval/results/2026-12-26-opus-5-6-held-back.md) and [tuning](eval/results/2026-12-26-opus-5-6-tuning.md)
 
-**What went wrong:**
+**Haiku 5.5 is the default.** It found every charge Opus 5.6 did, with every monthly cost right, for about a thirtieth of the price. Opus made no mistakes in the details, so use `--model claude-opus-5-6` if 10 cents a lease is worth that to you.
 
-- **Shared or per person.** In an earlier round, two of three Haiku runs on one lease recorded all six charges as shared by the home, although "each resident" owed them. The monthly cost was right only because the test renter lived alone; with four people, $815 in rent would have shown as about $204. The tool description now explains the difference, and code refuses the clearest cases. In the round above, the rent was right every time, but one Haiku run still didn't mark a transfer fee as per person.
-- **An extra, or a gap in the key.** One lease lets the landlord keep "the cost of any damage" from the deposit. All three Opus runs marked that as needs review, because no amount is given. The answer key doesn't list it, so it counts as an extra, though it's a fair reading.
+### What went wrong
+
+- **Pet rent marked per person.** In one of three held-back runs, Haiku recorded $35 a month per cat as owed by each person. In another, it asked the renter about cats itself instead of leaving that to code. The lease has no monthly cost to get wrong, because its rent is contradictory, but on another lease this could have inflated one.
+- **A fee marked "once" instead of "each time".** Two held-back Haiku runs did this with the fee for ending the lease early. It makes no practical difference, but the key counts it.
+- **Shared or per person, while tuning.** In an earlier round, two of three Haiku runs on one lease recorded all six charges as shared by the home, although "each resident" owed them. The monthly cost was right only because the test renter lived alone; with four people, $815 in rent would have shown as about $204. The tool description now explains the difference, and code refuses the clearest cases. In the final round, the rent was right every time, but one run still didn't mark a transfer fee as per person.
+- **An extra, or a gap in the key.** One tuning lease lets the landlord keep "the cost of any damage" from the deposit. All three Opus runs marked that as needs review, because no amount is given. The answer key doesn't list it, so it counts as an extra, though it's a fair reading.
 - **Working out of order.** In the sample run, Claude asked for the cost before recording the rent. The tool answered that no rent had been found, and Claude went back and recorded it.
 
-**How far to trust this:**
+### How far to trust this
 
-- The leases and answer keys were drafted with Claude, alongside the prompts. The keys are still being checked by hand.
-- Five short leases are a small sample. Real leases are longer and messier.
-- Code didn't need to refuse a charge in these 30 runs, so they say little about the checks. The tests cover those, with a fake Claude that invents clauses, quotes and amounts on purpose.
-
-Haiku 5.5 is the default model for now: on these leases it found the same charges as Opus 5.6 for about a thirtieth of the price. The held-back leases will settle it.
+- The leases, answer keys and prompts were all drafted with Claude, and the held-back leases were written alongside the tuning ones. The keys were then reviewed by the repo's author.
+- Eight short leases are a small sample. Real leases are longer and messier.
+- Code didn't need to refuse a charge in these 48 runs, so they say little about the checks. The tests cover those, with a fake Claude that invents clauses, quotes and amounts on purpose.
 
 ```sh
 npm test          # free: a fake Claude, no network
@@ -122,6 +138,8 @@ npm run eval -- --live --limit 0.25 --runs 3   # Claude on the tuning leases; co
 
 The lease text and your answers go to Anthropic's API. Anthropic says it [deletes API inputs and outputs within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with some exceptions, and [doesn't train on them by default](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training). Claude Opus 5.6 [requires 30-day retention](https://platform.claude.com/docs/en/models/opus-5-6/overview), so an organization with zero data retention can use it only if Anthropic allows it. This tool itself saves nothing unless you pass `--out`.
 
-## Credits
+## Credits and license
 
 The cost calculator in [`vendor/true-cost`](vendor/true-cost) is copied unchanged from [True Cost](https://github.com/sam044/true-cost). **Andy Shah is its main author**; Sam Flynn contributed to it. It is under the [Apache License 2.0](vendor/true-cost/LICENSE).
+
+The rest of this repo is under the [Apache License 2.0](LICENSE) too.
