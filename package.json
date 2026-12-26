@@ -8,8 +8,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "review": "tsx src/cli.ts",
-    "eval": "tsx eval/cli.ts",
+    "review": "tsx --env-file-if-exists=.env src/cli.ts",
+    "eval": "tsx --env-file-if-exists=.env eval/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
