@@ -42,9 +42,17 @@ function readPages(source: string): Line[] {
   const inOrder = numbers.every((n, i) => i === 0 || n === numbers[i - 1] + 1);
   if (numbers.length === 0 || !inOrder) return content.map(({ text }) => ({ text, page: null }));
 
-  // "Page 1" after some text is a footer, so it names the page above it.
+  // "Page 1" below some text is a footer, naming the page above it, unless that
+  // text is only a title. What follows the last marker tells which: nothing after
+  // a footer, a whole page after a header. "Page 2 of 5" also shows pages to come.
   const first = markers.findIndex((n) => !Number.isNaN(n));
-  const footer = numbers[0] === 1 && raw.slice(0, first).some((l) => l.trim());
+  const last = markers.findLastIndex((n) => !Number.isNaN(n));
+  let footer = numbers[0] === 1 && raw.slice(0, first).some((l) => l.trim());
+  if (footer && raw.slice(last + 1).some((l) => l.trim())) {
+    const total = Number(/(?:of|\/)\s*(\d+)/i.exec(raw[last])?.[1] ?? NaN);
+    if (Number.isNaN(total)) return content.map(({ text }) => ({ text, page: null }));
+    footer = numbers.at(-1)! < total;
+  }
   return content.map(({ text, i }) => {
     const passed = markers.slice(0, i).filter((n) => !Number.isNaN(n)).length;
     return { text, page: Math.max(1, numbers[0] - 1 + passed + (footer ? 1 : 0)) };
@@ -117,12 +125,24 @@ function isHeading(line: string): boolean {
   return (s.match(/[A-Z]/g) ?? []).length >= 4 && !/[a-z]/.test(s);
 }
 
-function addendumName(line: string): string | null {
+// A title counts when it looks like a heading or stands alone between blank lines.
+function addendumName(line: string, before: string, after: string): string | null {
   const s = bare(line);
+  const heading = isHeading(line);
   if (s.length > 90 || /[.;,]$/.test(s)) return null;
   const m = /^(?:addendum|exhibit|schedule|appendix|attachment|rider)\b(?:\s+(?:no\.\s*)?([A-Z]|\d{1,2})\b)?/i.exec(s);
-  if (m && (isHeading(line) || (m[1] && /^\s*(?:$|[:.(–—-])/.test(s.slice(m[0].length))))) return m[1] ? m[0] : s;
-  return isHeading(line) && /\b(?:addendum|rider)$/i.test(s) ? s : null;
+  if (m && (heading || (m[1] && !before && /^\s*(?:$|[:.(–—-])/.test(s.slice(m[0].length))))) return m[1] ? m[0] : s;
+  return (heading || (!before && !after && s.length <= 50)) && /\b(?:addendum|rider)$/i.test(s) ? s : null;
+}
+
+// Whether the numbering picks up after this line where it left off. Then the
+// line only mentions an addendum, as a list of attachments does.
+function numberingGoesOn(lines: Line[], from: number, last: Map<string, string>): boolean {
+  for (const { text } of lines.slice(from)) {
+    const number = numberingOf(text, isHeading(text), last);
+    if (number) return number.style === "1" ? continues(number, last.get("1")) : !/^[ai]$/i.test(number.label);
+  }
+  return false;
 }
 
 export function splitClauses(source: string): Clause[] {
@@ -187,8 +207,8 @@ export function splitClauses(source: string): Clause[] {
       continue;
     }
 
-    const addendum = addendumName(line.text);
-    if (addendum) {
+    const addendum = addendumName(line.text, previous, lines[i + 1]?.text.trim() ?? "");
+    if (addendum && !numberingGoesOn(lines, i + 1, last)) {
       close();
       document = addendum;
       for (let n = 2; documents.has(document.toLowerCase()); n++) document = `${addendum} [${n}]`;

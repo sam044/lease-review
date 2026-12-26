@@ -52,7 +52,7 @@
     },
     {
       "name": "Late charge",
-      "category": "late_fee",
+      "category": "late_charge",
       "clauses": [
         "4"
       ],

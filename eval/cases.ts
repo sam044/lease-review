@@ -2,26 +2,27 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { Category } from "../src/tools";
+import { RecordCharge } from "../src/tools";
+import { OUTCOMES } from "../src/virginia";
 
 const Cited = z.strictObject({ clause: z.string(), quote: z.string() });
-const Outcome = z.enum(["issue", "note", "no_issue_found", "cant_tell"]);
+const Outcome = z.enum(OUTCOMES);
 
 const ExpectedCharge = z.strictObject({
   name: z.string(),
-  category: Category,
+  category: RecordCharge.shape.category,
   clauses: z.array(z.string()).min(1), // any of these is a correct citation; needs review should show them all
   // accept: the lease settles it. ask: it depends on the renter. needs_review: the lease doesn't settle it.
   handling: z.enum(["accept", "ask", "needs_review"]),
-  kind: z.enum(["scheduled", "conditional"]),
+  kind: RecordCharge.shape.kind,
   // Not given for needs review.
   quote: z.string().optional(),
   amount: z.strictObject({
-    type: z.enum(["dollars", "percent_of_rent", "percent_of_balance", "months_of_rent"]),
+    type: RecordCharge.shape.amount_type,
     value: z.number(),
   }).optional(),
-  timing: z.enum(["one_time", "monthly", "per_semester", "annual", "per_event", "per_day"]).optional(),
-  basis: z.enum(["per_unit", "per_person"]).default("per_unit"),
+  timing: RecordCharge.shape.timing.optional(),
+  basis: RecordCharge.shape.basis.default("per_unit"),
   optional: z.boolean().default(false),
   chargedPer: z.string().optional(),
   refund: Cited.optional(),

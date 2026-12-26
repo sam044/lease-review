@@ -1,10 +1,10 @@
 // Amounts as a lease writes them, and what they come to in dollars.
 import type { Charge, Ledger } from "./ledger";
+import type { RecordCharge } from "./tools";
 import { dollars } from "./text";
 
-export type AmountType = "dollars" | "percent_of_rent" | "percent_of_balance" | "months_of_rent";
 export interface Amount {
-  type: AmountType;
+  type: RecordCharge["amount_type"];
   value: number;
 }
 

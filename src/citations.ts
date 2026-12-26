@@ -13,6 +13,8 @@ export interface Citation {
   quote: string; // the lease's own characters, not Claude's copy of them
 }
 
+export const inWords = (c: Citation) => `${c.label}: "${c.quote}"`;
+
 export type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 export const refuse = (reason: string) => ({ ok: false, reason }) as const;
 
@@ -42,6 +44,10 @@ export function addsAnAmount(text: string, passages: string[]): boolean {
   return money(text).some((n) => !written.some((w) => sameAmount(w.value, n.value)));
 }
 
+// What comes before a number that names something, such as "Schedule 12" or "May 1".
+const NOT_MONEY =
+  /(?:\b(?:schedule|exhibit|addendum|appendix|attachment|rider|section|clause|paragraph|article|page|unit|apartment|apt|suite|building|line|item|form|no|number|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?|[§#])\s*$/i;
+
 // Null when the amount is written in the quote; otherwise why it isn't accepted.
 export function amountProblem({ type, value }: Amount, quote: string): string | null {
   const numbers = numbersIn(quote);
@@ -56,6 +62,9 @@ export function amountProblem({ type, value }: Amount, quote: string): string | 
     if (type === "percent_of_balance" && !/\b(?:balance|owed|outstanding|unpaid|overdue|due)\b/i.test(quote)) {
       return "The quoted words don't say the percentage is of the balance owed.";
     }
+    if (type === "percent_of_rent" && !/\b(?:rent|rental|monthly (?:payment|installment|amount))\b/i.test(quote)) {
+      return "The quoted words don't say the percentage is of the rent.";
+    }
     return numbers.some((n) => n.unit === "percent" && sameAmount(n.value, value)) ? null : "The percentage is not in the quoted words.";
   }
   if (type === "months_of_rent") {
@@ -67,6 +76,6 @@ export function amountProblem({ type, value }: Amount, quote: string): string | 
   }
 
   const dollars = numbers.filter((n) => n.unit === "dollars");
-  const candidates = dollars.length ? dollars : numbers.filter((n) => n.unit === "none");
+  const candidates = dollars.length ? dollars : numbers.filter((n) => n.unit === "none" && !NOT_MONEY.test(quote.slice(0, n.start)));
   return candidates.some((n) => sameAmount(n.value, value)) ? null : "The amount is not in the quoted words.";
 }

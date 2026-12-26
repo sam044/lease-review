@@ -79,7 +79,7 @@
     },
     {
       "name": "Late charge",
-      "category": "late_fee",
+      "category": "late_charge",
       "clauses": [
         "VI.A"
       ],
@@ -95,7 +95,7 @@
     },
     {
       "name": "Daily late charge",
-      "category": "late_fee",
+      "category": "late_charge",
       "clauses": [
         "VI.B"
       ],

@@ -3,7 +3,7 @@
   "set": "tuning",
   "covers": [
     "conflicting amounts",
-    "a late fee over the cap"
+    "a late charge over the cap"
   ],
   "answers": [
     {
@@ -64,7 +64,7 @@
     },
     {
       "name": "Late fee",
-      "category": "late_fee",
+      "category": "late_charge",
       "clauses": [
         "5"
       ],

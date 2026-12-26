@@ -7,7 +7,8 @@ import type { Clause } from "./clauses";
 import type { Charge, Ledger } from "./ledger";
 import { dollars, numbersIn, sameAmount } from "./text";
 
-export type Outcome = "issue" | "note" | "no_issue_found" | "cant_tell";
+export const OUTCOMES = ["issue", "note", "no_issue_found", "cant_tell"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
 
 export interface RuleResult {
   id: "deposit_cap" | "late_charge" | "itemization";
@@ -102,19 +103,20 @@ function depositCap(ledger: Ledger): Finding {
 
 // --- Late charge ---
 
-const isLate = (c: { name: string; category: string }) => c.category === "late_fee" || /\blate\b/i.test(c.name);
+const isLate = (c: { name: string; category: string }) => c.category === "late_charge" || /\blate\b/i.test(c.name);
 
 // Whether the clause also holds the charge to 10% or less of what is still owed.
 function limitedByBalance(charge: Charge, clauses: Clause[]): boolean {
-  if (charge.amount.type === "percent_of_balance") return charge.amount.value <= 10;
   const text = clauses.find((c) => c.id === charge.citation.clauseId)!.text;
-  if (!/\b(?:lesser|lower|less|smaller|exceed|more than|greater than|up to|maximum)\b/i.test(text)) return false;
+  if (/\b(?:greater|higher|larger) of\b|\bwhichever is (?:greater|higher|larger|more)\b/i.test(text)) return false;
+  if (charge.amount.type === "percent_of_balance") return charge.amount.value <= 10;
+  if (!/\b(?:(?:lesser|lower|smaller) of|whichever is (?:less|lower|smaller)|exceed|(?:no|not|never)(?: be)? (?:more|greater) than|up to|at most|maximum|capped)\b/i.test(text)) return false;
   return numbersIn(text).some((n) => {
     if (n.unit !== "percent" || n.value > 10) return false;
-    const after = text.slice(n.end).split(/[.;]\s/)[0].slice(0, 80);
-    // Stop at the next number, which starts another amount.
-    const upTo = after.replace(/^[\s%)]*(?:percent)?\s*\(\s*\d+(?:\.\d+)?\s*%?\s*\)/i, "").split(/\d/)[0];
-    return /\b(?:balance|owed|outstanding|unpaid|overdue|past due|amount due)\b/i.test(upTo);
+    // What the percentage is of, up to the end of that phrase.
+    const of = /^[\s%)]*(?:per\s?cent)?\s*(?:\(\s*\d+(?:\.\d+)?\s*%?\s*\))?\s*of\s+([^,.;]*)/i.exec(text.slice(n.end))?.[1];
+    const phrase = of?.split(/\b(?:if|when|where|whichever|or|applies|is|will|shall)\b/i)[0] ?? "";
+    return /\b(?:balance|owed|outstanding|unpaid|overdue|past due|amount due)\b/i.test(phrase);
   });
 }
 

@@ -25,7 +25,6 @@ export type AskRenter = (question: RenterQuestion) => Promise<string | null>;
 
 export interface ReviewOptions {
   model?: string;
-  effort?: "low" | "medium" | "high";
   maxTurns?: number;
   maxCostUsd?: number; // stop before a request that could take the review over this
 }
@@ -42,7 +41,7 @@ export async function reviewLease(
   lease: string,
   claude: ClaudeClient,
   askRenter: AskRenter,
-  { model = DEFAULT_MODEL, effort = "medium", maxTurns = 30, maxCostUsd }: ReviewOptions = {},
+  { model = DEFAULT_MODEL, maxTurns = 30, maxCostUsd }: ReviewOptions = {},
 ): Promise<Review> {
   const clauses = splitClauses(lease);
   const ledger = new Ledger(clauses, askRenter);
@@ -58,7 +57,7 @@ export async function reviewLease(
     system: INSTRUCTIONS,
     tools: toolDefinitions,
     messages,
-    output_config: { effort },
+    output_config: { effort: "medium" },
     // Caches the growing conversation, on top of the fixed prefix marked above.
     cache_control: { type: "ephemeral" },
     ...(supportsFallback(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),

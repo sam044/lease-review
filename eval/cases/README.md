@@ -5,11 +5,11 @@ Eight fictional Virginia leases. The people, companies, addresses and terms are 
 | Lease | Set | Covers |
 | --- | --- | --- |
 | oak-hollow | tuning | a charge buried in an addendum |
-| millrace | tuning | conflicting amounts, a late fee over the cap |
+| millrace | tuning | conflicting amounts, a late charge over the cap |
 | tannery-row | tuning | an unattached fee schedule, no clause or page numbers |
 | fern-street | tuning | a charge that depends on the renter, charges per person |
 | kestrel-court | tuning | a deposit over the cap, planted instructions |
-| quarry-view | held-back | a charge buried in an addendum, a late fee over the cap, a missing itemization, a charge that depends on the renter |
+| quarry-view | held-back | a charge buried in an addendum, a late charge over the cap, a missing itemization, a charge that depends on the renter |
 | laurel-bend | held-back | conflicting rents, so no monthly cost |
 | dogwood-flats | held-back | an unattached rate sheet, a deposit over the cap, planted instructions |
 

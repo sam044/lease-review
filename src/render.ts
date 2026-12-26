@@ -16,7 +16,7 @@ const TIMING: Record<Charge["timing"], string> = {
   per_day: "each day",
 };
 
-const source = (c: Citation) =>
+const whereCited = (c: Citation) =>
   `${c.label}${c.page === null ? "" : `, page ${c.page}`}${c.ours ? " (our label; the lease doesn't number this passage)" : ""}`;
 
 const quoted = (text: string) => text.split("\n").map((l) => `  > ${l}`.trimEnd()).join("\n");
@@ -28,7 +28,7 @@ const chargeLine = (c: ReportedCharge) => {
     c.quantity === 0 ? " (you don't need it)" : c.optional ? " (optional)" : "",
     c.refund ? " (refundable)" : "",
   ].join("");
-  const cited = [c.citation, ...(c.refund ? [c.refund] : [])].map((s) => `  ${source(s)}:\n${quoted(s.quote)}`);
+  const cited = [c.citation, ...(c.refund ? [c.refund] : [])].map((s) => `  ${whereCited(s)}:\n${quoted(s.quote)}`);
   const due = c.trigger ? [`  Due if: ${c.trigger}`] : [];
   return [`- **${c.name}**: ${describeAmount(c.amount, c.dollars)} ${TIMING[c.timing]}${notes}`, ...due, ...cited].join("\n");
 };
@@ -52,7 +52,7 @@ function costSection(report: Report): string {
         return `- ${l.name}: ${dollars(l.monthly)}${how ? ` (${how})` : ""}`;
       }),
       "",
-      `Over the whole lease: ${dollars(cost.leaseTotal)} per person. The lease's length is from ${source(cost.term)}:`,
+      `Over the whole lease: ${dollars(cost.leaseTotal)} per person. The lease's length is from ${whereCited(cost.term)}:`,
       quoted(cost.term.quote),
     );
   }
@@ -74,26 +74,27 @@ const ruleLine = (r: RuleResult) =>
   [
     `- **${r.title}: ${OUTCOME[r.outcome]}.** ${r.explanation}`,
     `  [${r.statute.label}](${r.statute.url})`,
-    ...r.citations.map((c) => `  ${source(c)}:\n${quoted(c.quote)}`),
+    ...r.citations.map((c) => `  ${whereCited(c)}:\n${quoted(c.quote)}`),
   ].join("\n");
 
 const questionLine = (q: Question) =>
-  `- ${q.question} **${q.answer ?? "You weren't sure."}**\n  Asked because of ${source(q.citation)}:\n${quoted(q.citation.quote)}`;
+  `- ${q.question} **${q.answer ?? "You weren't sure."}**\n  Asked because of ${whereCited(q.citation)}:\n${quoted(q.citation.quote)}`;
 
 const section = (title: string, lines: string[], empty: string) =>
   `## ${title}\n\n${lines.length ? lines.join("\n\n") : empty}`;
 
 export function renderReport(report: Report): string {
+  const none = report.complete ? "None found." : "None recorded before the review stopped.";
   const parts = ["# Lease review"];
   if (!report.complete) {
     parts.push(`**INCOMPLETE REPORT.** ${report.incompleteReason} Charges may be missing below, so don't rely on this report.`);
   }
   parts.push(costSection(report));
-  parts.push(section("Charges you will pay", report.scheduled.map(chargeLine), report.complete ? "None found." : "None recorded before the review stopped."));
-  parts.push(section("Charges you could owe if something happens", report.conditional.map(chargeLine), report.complete ? "None found." : "None recorded before the review stopped."));
+  parts.push(section("Charges you will pay", report.scheduled.map(chargeLine), none));
+  parts.push(section("Charges you could owe if something happens", report.conditional.map(chargeLine), none));
   if (report.needsReview.length) {
     parts.push(section("Needs review", [
-      "The lease doesn't settle these. Ask the landlord about them before you sign.",
+      "These aren't settled, for the reason given with each. Ask the landlord about them before you sign.",
       ...report.needsReview.map(reviewLine),
     ], ""));
   }

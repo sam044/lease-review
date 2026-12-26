@@ -4,19 +4,20 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { FeeCategory } from "../vendor/true-cost/types";
 import type { Clause } from "./clauses";
+import { inWords } from "./citations";
 import { workOutCost } from "./cost";
 import { checkVirginiaRules } from "./virginia";
 import { dollars } from "./text";
 import type { Ledger } from "./ledger";
 
 // True Cost's categories, plus the one its calculator has no use for.
-export const Category = z.enum([...FeeCategory.options, "late_fee"]);
+export const Category = z.enum([...FeeCategory.options, "late_charge"]);
 
 const SearchLease = z.strictObject({
   query: z.string().describe("Words to look for, such as 'parking' or 'late payment'."),
 });
 
-const RecordCharge = z.strictObject({
+export const RecordCharge = z.strictObject({
   standing: z.enum(["stated", "needs_review"]).describe("needs_review when the lease's text doesn't settle that the charge exists or how much it is; otherwise stated."),
   name: z.string().describe("Short plain name for the charge, such as 'Trash fee'. Use a different name for each charge."),
   category: Category,
@@ -103,7 +104,8 @@ const TOOLS: Record<string, Tool<unknown>> = {
       return {
         ok: true,
         message: cost.available
-          ? `The monthly cost is ${dollars(cost.perPerson)} per person.`
+          ? `The monthly cost is ${dollars(cost.perPerson)} per person, using the lease's length from ${inWords(cost.term)}.\n` +
+            ledger.scheduled.map((c) => `Counted from ${inWords(c.citation)}`).join("\n")
           : `No monthly cost can be given. ${cost.reasons.join(" ")}`,
       };
     },
@@ -113,7 +115,8 @@ const TOOLS: Record<string, Tool<unknown>> = {
     input: CheckVirginiaRules,
     run: (_, { ledger }) => ({
       ok: true,
-      message: checkVirginiaRules(ledger, true).map((r) => `${r.title}: ${r.outcome}. ${r.explanation}`).join("\n"),
+      message: checkVirginiaRules(ledger, true).map((r) =>
+        [`${r.title}: ${r.outcome}. ${r.explanation}`, ...r.citations.map(inWords)].join("\n")).join("\n"),
     }),
   }),
 };

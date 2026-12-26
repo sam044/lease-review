@@ -62,7 +62,7 @@ describe("deposit cap, § 55.1-1226(A)", () => {
 describe("late charge, § 55.1-1204(E)", () => {
   const check = (words: string, patch: Record<string, unknown>) =>
     rule("late_charge", `${RENT_CLAUSE}\n\n2. Late rent. ${words}`, [
-      RENT, conditional({ name: "Late charge", category: "late_fee", clause_id: "2", trigger: "Rent is late", quote: words, ...patch }),
+      RENT, conditional({ name: "Late charge", category: "late_charge", clause_id: "2", trigger: "Rent is late", quote: words, ...patch }),
     ]);
   const LIMIT = "or 10% of the remaining balance, whichever is less";
 
@@ -95,15 +95,15 @@ describe("late charge, § 55.1-1204(E)", () => {
 
   it("notes separate late charges that pass the cap together", async () => {
     const lease = `${RENT_CLAUSE}\n\n2. Late rent. $100 on the 6th and $50 on the 15th, up to 10% of the balance.`;
-    const late = (name: string, quote: string, amount: number) => conditional({ name, category: "late_fee", clause_id: "2", trigger: "Rent is late", quote, amount });
+    const late = (name: string, quote: string, amount: number) => conditional({ name, category: "late_charge", clause_id: "2", trigger: "Rent is late", quote, amount });
     expect((await rule("late_charge", lease, [RENT, late("First late charge", "$100 on the 6th", 100), late("Second late charge", "$50 on the 15th", 50)])).outcome).toBe("note");
   });
 
   it("can't tell when the rent or the charge needs review", async () => {
     const words = "A late charge of $50 applies.";
-    const late = conditional({ name: "Late charge", category: "late_fee", clause_id: "2", trigger: "Rent is late", quote: words, amount: 50 });
+    const late = conditional({ name: "Late charge", category: "late_charge", clause_id: "2", trigger: "Rent is late", quote: words, amount: 50 });
     expect((await rule("late_charge", `${RENT_CLAUSE}\n\n2. ${words}`, [late])).outcome).toBe("cant_tell");
-    const open = unsettled({ name: "Late charge", category: "late_fee", clause_id: "2", reason: "The amount isn't given." });
+    const open = unsettled({ name: "Late charge", category: "late_charge", clause_id: "2", reason: "The amount isn't given." });
     expect((await rule("late_charge", `${RENT_CLAUSE}\n\n2. Late charges apply.`, [RENT, open])).outcome).toBe("cant_tell");
   });
 

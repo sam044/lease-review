@@ -15,7 +15,7 @@ const LEASE = `1. Rent. Tenant shall pay rent of $1,200 per month.
 
 6. Returned checks. $50 for each returned check.`;
 
-const LATE = conditional({ name: "Late charge", category: "late_fee", clause_id: "3", trigger: "Rent isn't received by the 5th", quote: "a late charge of ten percent (10%) of the monthly rent", amount_type: "percent_of_rent", amount: 10 });
+const LATE = conditional({ name: "Late charge", category: "late_charge", clause_id: "3", trigger: "Rent isn't received by the 5th", quote: "a late charge of ten percent (10%) of the monthly rent", amount_type: "percent_of_rent", amount: 10 });
 const LEAVE = conditional({ name: "Early termination", category: "other", clause_id: "4", trigger: "You leave before the lease ends", quote: "A tenant who leaves early shall pay two months' rent", amount_type: "months_of_rent", amount: 2 });
 
 describe("conditional charges", () => {

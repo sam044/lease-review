@@ -1,5 +1,6 @@
 // Scores one report against an answer key. Pure functions, no I/O.
 import type { Report, ReportedCharge } from "../src/report";
+import { shareWord } from "../src/names";
 import { sameAmount } from "../src/text";
 import type { ExpectedCharge, Key } from "./cases";
 
@@ -30,13 +31,9 @@ interface Line {
   charge: ReportedCharge | null; // null for needs review
 }
 
-const GENERIC = new Set(["fee", "fees", "charge", "charges", "the", "and", "of", "for", "per", "a", "monthly", "month", "payment"]);
-const words = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !GENERIC.has(w));
-const alike = (a: string, b: string) => words(a).some((w) => words(b).includes(w));
-
 // How strongly a line looks like an expected charge; 0 when it isn't one.
 function likeness(expected: ExpectedCharge, line: Line): number {
-  const name = alike(expected.name, line.name);
+  const name = shareWord(expected.name, line.name);
   const clause = line.clauses.some((c) => expected.clauses.includes(c));
   const category = expected.category === line.category;
   const amount = Boolean(expected.amount && line.charge && expected.amount.type === line.charge.amount.type &&
@@ -66,7 +63,7 @@ export function scoreReport(key: Key, report: Report): Score {
   const extra = lines.filter((line) => ![...matched.values()].includes(line));
 
   const wasAsked = (e: ExpectedCharge) => report.questions.some((q) =>
-    q.askedBy === "claude" && (e.clauses.includes(q.citation.clauseId) || alike(q.charge, e.name)));
+    q.askedBy === "claude" && (e.clauses.includes(q.citation.clauseId) || shareWord(q.charge, e.name)));
   const choseRight = (e: ExpectedCharge) => {
     if (!e.applies) return wasAsked(e) && !extra.some((line) => likeness(e, line) > 0);
     const line = matched.get(e);

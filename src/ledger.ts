@@ -3,11 +3,13 @@
 import type { Amount } from "./amounts";
 import type { Clause } from "./clauses";
 import { unsettledCost } from "./cost";
+import { doesntKnow, readCount, readPeople, readYesNo } from "./answers";
 import { termProblem } from "./lease-term";
-import { addsAnAmount, amountProblem, cite, refuse, type Checked, type Citation } from "./citations";
+import { nameWords, namesOverlap, shareWord } from "./names";
+import { addsAnAmount, amountProblem, cite, inWords, refuse, type Checked, type Citation } from "./citations";
 import type { AskRenter } from "./review";
-import type { AskRenterInput, CalculateCost, RecordCharge } from "./tools";
-import { numbersIn, oneLine, printable, sameAmount } from "./text";
+import type { AskRenterInput, CalculateCost, RecordCharge, ToolResult } from "./tools";
+import { oneLine, printable, sameAmount } from "./text";
 
 export interface Charge {
   name: string;
@@ -49,11 +51,7 @@ interface Rejection {
   strikes: number;
 }
 
-const GENERIC = new Set(["fee", "fees", "charge", "charges", "the", "and", "of", "for", "per", "a", "monthly", "month"]);
-const words = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !GENERIC.has(w));
-const DONT_KNOW = /^(?:(?:i\s+)?(?:don'?t|do not) know.*|idk|dunno|(?:i'?m )?(?:not sure|unsure)|no idea|\?+)?[.!]*$/i;
-
-const keyOf = (name: string) => words(withoutAmounts(name)).join(" ") || name.toLowerCase().trim();
+const keyOf = (name: string) => nameWords(withoutAmounts(name)).join(" ") || name.toLowerCase().trim();
 
 export class Ledger {
   readonly charges: Charge[] = [];
@@ -63,11 +61,12 @@ export class Ledger {
   people: number | null = null; // sharing the rent; null when not known
   private askedPeople = false;
   private termRefused = false;
+  private readonly untied = new Set<NeedsReview>(); // needs review only for want of a valid citation
   private readonly rejected = new Map<string, Rejection>();
 
   constructor(readonly clauses: Clause[], private readonly askRenter: AskRenter) {}
 
-  record(input: RecordCharge): { ok: boolean; message: string } {
+  record(input: RecordCharge): ToolResult {
     // One name can cover both a certain charge and one that depends on an event.
     if (this.charges.some((c) => keyOf(c.name) === keyOf(input.name) && c.kind !== input.kind) && input.standing === "stated") {
       input = { ...input, name: `${input.name} (${input.kind})` };
@@ -95,22 +94,27 @@ export class Ledger {
       return { ok: true, message: `"${input.name}" was already recorded.` };
     }
     if (same) {
-      this.review(same.name, same.category, "The lease gives more than one amount for this charge.", [
+      this.markNeedsReview(same.name, same.category, "The lease gives more than one amount for this charge.", [
         same.citation.clauseId,
         checked.value.citation.clauseId,
       ]);
       return {
         ok: true,
-        message: `"${input.name}" was already recorded differently, from ${same.citation.label}. It is now marked needs review, showing both clauses.`,
+        message: `"${input.name}" was already recorded differently, from ${inWords(same.citation)}. It is now marked needs review, showing both clauses.`,
       };
     }
+
+    const open = this.needsReview.find((c) =>
+      !this.untied.has(c) && c.category === checked.value.category && namesOverlap(c.name, checked.value.name) &&
+      c.clauses.some(({ id }) => id === checked.value.citation.clauseId));
+    if (open) return { ok: false, message: `Not recorded: it looks like "${open.name}", which needs review, and that is final.` };
 
     this.settle(key, checked.value);
     this.charges.push(checked.value);
     const unrefunded = input.refund_quote && !checked.value.refund
       ? " It isn't labelled refundable, because the refund quote isn't in that clause or doesn't say so."
       : "";
-    return { ok: true, message: `Recorded "${checked.value.name}" from ${checked.value.citation.label}.${unrefunded}` };
+    return { ok: true, message: `Recorded "${checked.value.name}" from ${inWords(checked.value.citation)}.${unrefunded}` };
   }
 
   get scheduled(): Charge[] {
@@ -118,7 +122,7 @@ export class Ledger {
   }
 
   // The lease's length, held to the same checks as a charge.
-  recordTerm(input: CalculateCost): { ok: boolean; message: string } {
+  recordTerm(input: CalculateCost): ToolResult {
     if (this.term && !this.term.settled) {
       return { ok: true, message: "The lease's length already needs review, and that is final." };
     }
@@ -156,7 +160,7 @@ export class Ledger {
       const question = charge.chargedPer
         ? `"${charge.name}" is charged for each ${charge.chargedPer}. How many will you have? (0 if none)`
         : `"${charge.name}" is optional. Will you need it? (yes or no)`;
-      charge.quantity = await this.putForNumber(question, charge.citation, charge.name, charge.chargedPer ? readCount : readYesNo);
+      charge.quantity = await this.askForNumber(question, charge.citation, charge.name, charge.chargedPer ? readCount : readYesNo);
       if (charge.quantity === null) this.unanswered(charge.name, charge.category, this.questions.at(-1)!);
     }
     await this.askPeople(this.scheduled.filter((c) => c.quantity !== 0));
@@ -168,23 +172,23 @@ export class Ledger {
     const because = shared.find((c) => c.category === "base_rent") ?? shared[0];
     if (!because || this.askedPeople) return;
     this.askedPeople = true;
-    this.people = await this.putForNumber("How many people, including you, will share the rent?", because.citation, "", readPeople);
+    this.people = await this.askForNumber("How many people, including you, will share the rent?", because.citation, "", readPeople);
   }
 
-  private async putForNumber(
+  private async askForNumber(
     question: string,
     citation: Citation,
     charge: string,
     read: (answer: string) => number | null,
   ): Promise<number | null> {
-    const answer = await this.put(question, citation, charge, "code");
+    const answer = await this.putToRenter(question, citation, charge, "code");
     const number = answer === null ? null : read(answer);
     if (answer === null || number !== null) return number;
-    const again = await this.put(`Sorry, "${answer}" wasn't clear. ${question}`, citation, charge, "code");
+    const again = await this.putToRenter(`Sorry, "${answer}" wasn't clear. ${question}`, citation, charge, "code");
     return again === null ? null : read(again);
   }
 
-  async ask(input: AskRenterInput): Promise<{ ok: boolean; message: string }> {
+  async ask(input: AskRenterInput): Promise<ToolResult> {
     const key = keyOf(input.charge_name);
     if (!input.question.trim() || !input.charge_name.trim()) {
       return { ok: false, message: "Not asked: give both a question and the name of the charge it affects." };
@@ -201,29 +205,29 @@ export class Ledger {
     const before = this.questions.find((q) => keyOf(q.charge) === key && q.question === clean(input.question));
     if (before) return { ok: true, message: `Already asked. The renter answered: ${before.answer}` };
 
-    const answer = await this.put(clean(input.question), citation.value, clean(input.charge_name), "claude");
+    const answer = await this.putToRenter(clean(input.question), citation.value, clean(input.charge_name), "claude");
     if (answer !== null) return { ok: true, message: `The renter answered: ${answer}` };
     this.unanswered(clean(input.charge_name), input.category, this.questions.at(-1)!);
     return { ok: true, message: `The renter doesn't know, so "${input.charge_name}" is now marked needs review. Don't record it again.` };
   }
 
-  private async put(question: string, citation: Citation, charge: string, askedBy: Question["askedBy"]): Promise<string | null> {
+  private async putToRenter(question: string, citation: Citation, charge: string, askedBy: Question["askedBy"]): Promise<string | null> {
     const { clauseId, label, quote } = citation;
     const said = clean((await this.askRenter({ question, clause: { id: clauseId, label }, quote })) ?? "");
-    const answer = DONT_KNOW.test(said) ? null : said;
+    const answer = doesntKnow(said) ? null : said;
     this.questions.push({ question, citation, charge, askedBy, answer });
     return answer;
   }
 
   private unanswered(name: string, category: Charge["category"], { question, citation }: Question): void {
-    this.review(name, category, `It depends on something you weren't sure about: "${question}"`, [citation.clauseId]);
+    this.markNeedsReview(name, category, `It depends on something you weren't sure about: "${question}"`, [citation.clauseId]);
   }
 
   // Charges refused once and never put right are not dropped: they need review too.
   finish(): void {
     for (const [key, { input, reason }] of this.rejected) {
       this.rejected.delete(key);
-      this.unverified(input, reason);
+      this.markUntied(input, reason);
     }
   }
 
@@ -231,7 +235,7 @@ export class Ledger {
     return this.needsReview.some((c) => keyOf(c.name) === key);
   }
 
-  private recordUnsettled(key: string, input: RecordCharge): { ok: boolean; message: string } {
+  private recordUnsettled(key: string, input: RecordCharge): ToolResult {
     const ids = [input.clause_id, ...input.related_clause_ids];
     const missing = ids.find((id) => !this.clauses.some((c) => c.id === id));
     if (missing !== undefined) return this.reject(key, input, `There is no clause "${missing}" in this lease.`);
@@ -240,7 +244,7 @@ export class Ledger {
     if (addsAnAmount(`${input.name} ${input.reason}`, passages)) {
       return this.reject(key, input, "The name or reason gives an amount that isn't in the related clauses.");
     }
-    this.review(input.name, input.category, clean(input.reason), ids);
+    this.markNeedsReview(input.name, input.category, clean(input.reason), ids);
     return { ok: true, message: `"${input.name}" is marked needs review.` };
   }
 
@@ -249,7 +253,7 @@ export class Ledger {
     if (input.kind === "conditional" && !input.trigger.trim()) return refuse("A conditional charge needs a trigger: what makes it due.");
     if (input.kind === "scheduled") {
       const sometimes = input.timing === "per_event" || input.timing === "per_day" ||
-        input.amount_type === "percent_of_balance" || input.category === "late_fee";
+        input.amount_type === "percent_of_balance" || input.category === "late_charge";
       if (sometimes) return refuse("A charge owed only when something happens is conditional, not scheduled.");
     }
     if (input.category === "base_rent" && input.amount_type !== "dollars") return refuse("Rent must be recorded in dollars.");
@@ -304,59 +308,51 @@ export class Ledger {
       return { ok: false, message: `Not recorded: ${reason} You may correct it once, under the same name.` };
     }
     this.rejected.delete(key);
-    this.unverified(input, reason);
+    this.markUntied(input, reason);
     return { ok: false, message: `Not recorded: ${reason} "${input.name}" is now marked needs review. Don't record it again.` };
   }
 
   // An accepted charge also answers an earlier refusal of it under another name.
+  // Both the amount and the name must fit: one clause can hold several charges.
   private settle(key: string, charge: Charge): void {
     this.rejected.delete(key);
     for (const [other, { input }] of this.rejected) {
-      const sharesWord = words(input.name).some((w) => words(charge.name).includes(w));
-      if (input.category === charge.category && (sharesWord || input.clause_id === charge.citation.clauseId)) {
-        this.rejected.delete(other);
-      }
+      const sameCharge = input.category === charge.category && input.amount_type === charge.amount.type &&
+        sameAmount(input.amount, charge.amount.value) && shareWord(input.name, charge.name);
+      if (sameCharge) this.rejected.delete(other);
     }
   }
 
-  private unverified(input: RecordCharge, reason: string): void {
-    this.review(
+  private markUntied(input: RecordCharge, reason: string): void {
+    this.markNeedsReview(
       withoutAmounts(input.name),
       input.category,
       `This charge could not be tied to the lease's words. ${reason}`,
       [input.clause_id],
+      { untied: true },
     );
   }
 
-  // Needs review replaces anything recorded for the same charge.
-  private review(name: string, category: Charge["category"], reason: string, clauseIds: string[]): void {
+  // Needs review replaces anything recorded for the same charge. When the lease
+  // leaves it unsettled, that includes the same charge under a similar name. A
+  // charge that was only badly cited says nothing about its neighbours.
+  private markNeedsReview(name: string, category: Charge["category"], reason: string, clauseIds: string[], { untied = false } = {}): void {
     const key = keyOf(name);
     this.rejected.delete(key);
-    const accepted = this.charges.findIndex((c) => keyOf(c.name) === key);
-    if (accepted !== -1) this.charges.splice(accepted, 1);
+    const same = this.charges.filter((c) => keyOf(c.name) === key ||
+      (!untied && c.category === category && clauseIds.includes(c.citation.clauseId) && namesOverlap(c.name, name)));
+    for (const c of same) this.charges.splice(this.charges.indexOf(c), 1);
     const cited = [...new Set(clauseIds)].flatMap((id) => this.clauses.find((c) => c.id === id) ?? []);
-    this.needsReview.push({
+    const entry = {
       name: clean(name),
       category,
       reason,
       clauses: cited.map(({ id, label, text }) => ({ id, label, text })),
-    });
+    };
+    this.needsReview.push(entry);
+    if (untied) this.untied.add(entry);
   }
 }
-
-const YES = /^(?:y|yes|yeah|yep|sure|i do|i will|we do|we will)\b/i;
-const NO = /^(?:n|no|none|nope|i don'?t|i won'?t|we don'?t|we won'?t)\b/i;
-
-const wholeNumber = (answer: string): number | null => {
-  const [first] = numbersIn(answer);
-  return first && Number.isInteger(first.value) ? first.value : null;
-};
-const readCount = (answer: string) => wholeNumber(answer) ?? (NO.test(answer) ? 0 : null);
-const readYesNo = (answer: string) => (NO.test(answer) ? 0 : YES.test(answer) ? 1 : null);
-const readPeople = (answer: string) => {
-  const people = wholeNumber(answer) ?? (/\b(?:just|only) me\b|\bmyself\b|\balone\b/i.test(answer) ? 1 : null);
-  return people && people <= 20 ? people : null;
-};
 
 const clean = (text: string) => printable(oneLine(text));
 // A refused charge's name could carry the very amount that was refused.
