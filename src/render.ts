@@ -1,8 +1,10 @@
 // Turns a report into Markdown that also reads well in a terminal.
+import { describeAmount } from "./amounts";
 import type { Citation } from "./citations";
 import type { Charge, NeedsReview, Question } from "./ledger";
-import type { Report } from "./report";
+import type { Report, ReportedCharge } from "./report";
 import { dollars } from "./text";
+import type { Outcome, RuleResult } from "./virginia";
 import type { Usage } from "./usage";
 
 const TIMING: Record<Charge["timing"], string> = {
@@ -10,6 +12,8 @@ const TIMING: Record<Charge["timing"], string> = {
   monthly: "each month",
   per_semester: "each semester",
   annual: "each year",
+  per_event: "each time",
+  per_day: "each day",
 };
 
 const source = (c: Citation) =>
@@ -17,15 +21,16 @@ const source = (c: Citation) =>
 
 const quoted = (text: string) => text.split("\n").map((l) => `  > ${l}`.trimEnd()).join("\n");
 
-const chargeLine = (c: Charge) => {
+const chargeLine = (c: ReportedCharge) => {
   const notes = [
     c.basis === "per_person" ? " per person" : "",
     c.chargedPer ? ` for each ${c.chargedPer}` : "",
-    c.optional ? " (optional)" : "",
+    c.quantity === 0 ? " (you don't need it)" : c.optional ? " (optional)" : "",
     c.refund ? " (refundable)" : "",
   ].join("");
   const cited = [c.citation, ...(c.refund ? [c.refund] : [])].map((s) => `  ${source(s)}:\n${quoted(s.quote)}`);
-  return [`- **${c.name}**: ${dollars(c.amount.value)} ${TIMING[c.timing]}${notes}`, ...cited].join("\n");
+  const due = c.trigger ? [`  Due if: ${c.trigger}`] : [];
+  return [`- **${c.name}**: ${describeAmount(c.amount, c.dollars)} ${TIMING[c.timing]}${notes}`, ...due, ...cited].join("\n");
 };
 
 function costSection(report: Report): string {
@@ -42,7 +47,7 @@ function costSection(report: Report): string {
       `- Rent: ${dollars(cost.rent)}`,
       ...cost.lines.map((l) => {
         const charge = report.scheduled.find((c) => c.name === l.name)!;
-        const many = (charge.quantity ?? 1) > 1 ? `${charge.quantity} × ${dollars(charge.amount.value)}` : null;
+        const many = (charge.quantity ?? 1) > 1 ? `${charge.quantity} × ${dollars(charge.dollars!)}` : null;
         const how = [many, l.note, l.refundable ? "refundable" : null].filter(Boolean).join("; ");
         return `- ${l.name}: ${dollars(l.monthly)}${how ? ` (${how})` : ""}`;
       }),
@@ -58,6 +63,20 @@ function costSection(report: Report): string {
 const reviewLine = (c: NeedsReview) =>
   [`- **${c.name}**: ${c.reason}`, ...c.clauses.map((s) => `  ${s.label}:\n${quoted(s.text)}`)].join("\n");
 
+const OUTCOME: Record<Outcome, string> = {
+  issue: "Worth raising",
+  note: "Worth asking about",
+  no_issue_found: "No issue found",
+  cant_tell: "Can't tell",
+};
+
+const ruleLine = (r: RuleResult) =>
+  [
+    `- **${r.title}: ${OUTCOME[r.outcome]}.** ${r.explanation}`,
+    `  [${r.statute.label}](${r.statute.url})`,
+    ...r.citations.map((c) => `  ${source(c)}:\n${quoted(c.quote)}`),
+  ].join("\n");
+
 const questionLine = (q: Question) =>
   `- ${q.question} **${q.answer ?? "You weren't sure."}**\n  Asked because of ${source(q.citation)}:\n${quoted(q.citation.quote)}`;
 
@@ -71,12 +90,17 @@ export function renderReport(report: Report): string {
   }
   parts.push(costSection(report));
   parts.push(section("Charges you will pay", report.scheduled.map(chargeLine), report.complete ? "None found." : "None recorded before the review stopped."));
+  parts.push(section("Charges you could owe if something happens", report.conditional.map(chargeLine), report.complete ? "None found." : "None recorded before the review stopped."));
   if (report.needsReview.length) {
     parts.push(section("Needs review", [
       "The lease doesn't settle these. Ask the landlord about them before you sign.",
       ...report.needsReview.map(reviewLine),
     ], ""));
   }
+  parts.push(section("Virginia rules", [
+    "These are questions you could raise with the landlord, not legal advice.",
+    ...report.rules.map(ruleLine),
+  ], ""));
   if (report.questions.length) parts.push(section("What you were asked", report.questions.map(questionLine), ""));
   return parts.join("\n\n") + "\n";
 }

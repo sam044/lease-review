@@ -79,7 +79,7 @@ describe("the conversation", () => {
     for (const tool of claude.requests[0].tools as Anthropic.Beta.BetaTool[]) {
       expect(tool.strict).toBe(true);
       expect(tool.input_schema.additionalProperties).toBe(false);
-      expect(tool.input_schema.required).toEqual(Object.keys(tool.input_schema.properties as object));
+      expect(tool.input_schema.required ?? []).toEqual(Object.keys(tool.input_schema.properties as object));
     }
   });
 });

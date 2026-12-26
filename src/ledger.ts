@@ -1,5 +1,6 @@
 // What has been established about the lease so far. The report is built from
 // this, never from what Claude says at the end.
+import type { Amount } from "./amounts";
 import type { Clause } from "./clauses";
 import { unsettledCost } from "./cost";
 import { termProblem } from "./lease-term";
@@ -11,7 +12,9 @@ import { numbersIn, oneLine, printable, sameAmount } from "./text";
 export interface Charge {
   name: string;
   category: RecordCharge["category"];
-  amount: { type: "dollars"; value: number };
+  kind: RecordCharge["kind"];
+  trigger: string; // what makes a conditional charge due; empty for scheduled ones
+  amount: Amount;
   timing: RecordCharge["timing"];
   basis: RecordCharge["basis"];
   citation: Citation;
@@ -64,6 +67,10 @@ export class Ledger {
   constructor(readonly clauses: Clause[], private readonly askRenter: AskRenter) {}
 
   record(input: RecordCharge): { ok: boolean; message: string } {
+    // One name can cover both a certain charge and one that depends on an event.
+    if (this.charges.some((c) => keyOf(c.name) === keyOf(input.name) && c.kind !== input.kind) && input.standing === "stated") {
+      input = { ...input, name: `${input.name} (${input.kind})` };
+    }
     const key = keyOf(input.name);
     if (this.isUnsettled(key)) {
       return { ok: false, message: `"${input.name}" is already marked needs review, and that is final.` };
@@ -81,7 +88,8 @@ export class Ledger {
     }
 
     const same = this.charges.find((c) => keyOf(c.name) === key);
-    if (same && sameAmount(same.amount.value, checked.value.amount.value) && same.timing === checked.value.timing) {
+    if (same && same.amount.type === checked.value.amount.type &&
+      sameAmount(same.amount.value, checked.value.amount.value) && same.timing === checked.value.timing) {
       same.refund ??= checked.value.refund;
       return { ok: true, message: `"${input.name}" was already recorded.` };
     }
@@ -102,6 +110,10 @@ export class Ledger {
       ? " It isn't labelled refundable, because the refund quote isn't in that clause or doesn't say so."
       : "";
     return { ok: true, message: `Recorded "${checked.value.name}" from ${checked.value.citation.label}.${unrefunded}` };
+  }
+
+  get scheduled(): Charge[] {
+    return this.charges.filter((c) => c.kind === "scheduled");
   }
 
   // The lease's length, held to the same checks as a charge.
@@ -137,8 +149,8 @@ export class Ledger {
   // when the lease itself allows no total.
   async askForCost(): Promise<void> {
     if (unsettledCost(this).length) return;
-    await this.askPeople(this.charges.filter((c) => !c.optional && !c.chargedPer));
-    for (const charge of [...this.charges]) {
+    await this.askPeople(this.scheduled.filter((c) => !c.optional && !c.chargedPer));
+    for (const charge of this.scheduled) {
       if (charge.quantity !== null || !(charge.optional || charge.chargedPer)) continue;
       const question = charge.chargedPer
         ? `"${charge.name}" is charged for each ${charge.chargedPer}. How many will you have? (0 if none)`
@@ -146,7 +158,7 @@ export class Ledger {
       charge.quantity = await this.putForNumber(question, charge.citation, charge.name, charge.chargedPer ? readCount : readYesNo);
       if (charge.quantity === null) this.unanswered(charge.name, charge.category, this.questions.at(-1)!);
     }
-    await this.askPeople(this.charges.filter((c) => c.quantity !== 0));
+    await this.askPeople(this.scheduled.filter((c) => c.quantity !== 0));
   }
 
   // Only matters when a charge is for the whole home, and so is shared.
@@ -233,17 +245,27 @@ export class Ledger {
 
   private check(input: RecordCharge): Checked<Charge> {
     if (!input.name.trim()) return refuse("The charge needs a name.");
+    if (input.kind === "conditional" && !input.trigger.trim()) return refuse("A conditional charge needs a trigger: what makes it due.");
+    if (input.kind === "scheduled") {
+      const sometimes = input.timing === "per_event" || input.timing === "per_day" ||
+        input.amount_type === "percent_of_balance" || input.category === "late_fee";
+      if (sometimes) return refuse("A charge owed only when something happens is conditional, not scheduled.");
+    }
+    if (input.category === "base_rent" && input.amount_type !== "dollars") return refuse("Rent must be recorded in dollars.");
     if (!(input.amount > 0) || !Number.isFinite(input.amount)) return refuse("The amount must be more than zero.");
     const citation = cite(this.clauses, input.clause_id, input.quote);
     if (!citation.ok) return citation;
-    const problem = amountProblem(input.amount, citation.value.quote);
+    const amount: Amount = { type: input.amount_type, value: input.amount };
+    const problem = amountProblem(amount, citation.value.quote);
     if (problem) return refuse(problem);
     if (addsAnAmount(input.name, [citation.value.quote])) return refuse("The name gives an amount that isn't in the quoted words.");
+    const clause = this.clauses.find((c) => c.id === input.clause_id)!;
+    if (addsAnAmount(input.trigger, [clause.text])) return refuse("The trigger gives an amount that isn't in the clause.");
     const chargedPer = clean(input.charged_per).toLowerCase();
     if (/^(?:person|tenant|resident|occupant|lessee|month|year)s?$/.test(chargedPer)) {
       return refuse("charged_per is for things like vehicles or pets. Use basis or timing for people and time.");
     }
-    if (chargedPer && !this.clauses.find((c) => c.id === input.clause_id)!.text.toLowerCase().includes(chargedPer)) {
+    if (chargedPer && !clause.text.toLowerCase().includes(chargedPer)) {
       return refuse(`The clause doesn't mention "${chargedPer}".`);
     }
     return {
@@ -251,7 +273,9 @@ export class Ledger {
       value: {
         name: clean(input.name),
         category: input.category,
-        amount: { type: "dollars", value: input.amount },
+        kind: input.kind,
+        trigger: input.kind === "conditional" ? clean(input.trigger) : "",
+        amount,
         timing: input.timing,
         basis: input.basis,
         citation: citation.value,

@@ -1,6 +1,7 @@
 // Checks a citation against the lease. Nothing Claude says about a charge is
 // accepted until its clause exists, its quote is in that clause, and its amount
 // is in that quote.
+import type { Amount } from "./amounts";
 import type { Clause } from "./clauses";
 import { findQuote, numbersIn, oneLine, sameAmount } from "./text";
 
@@ -42,14 +43,28 @@ export function addsAnAmount(text: string, passages: string[]): boolean {
 }
 
 // Null when the amount is written in the quote; otherwise why it isn't accepted.
-export function amountProblem(value: number, quote: string): string | null {
+export function amountProblem({ type, value }: Amount, quote: string): string | null {
   const numbers = numbersIn(quote);
   const conflict = numbers.some((n, i) => {
     const next = numbers[i + 1];
     return n.words && next && !next.words && !sameAmount(n.value, next.value) &&
-      /^\s*(?:dollars\s*)?\(\s*$/i.test(quote.slice(n.end, next.start));
+      /^\s*(?:(?:dollars|percent)\s*)?\(\s*$/i.test(quote.slice(n.end, next.start));
   });
   if (conflict) return "The quoted words give one amount in words and another in digits.";
+
+  if (type === "percent_of_rent" || type === "percent_of_balance") {
+    if (type === "percent_of_balance" && !/\b(?:balance|owed|outstanding|unpaid|overdue|due)\b/i.test(quote)) {
+      return "The quoted words don't say the percentage is of the balance owed.";
+    }
+    return numbers.some((n) => n.unit === "percent" && sameAmount(n.value, value)) ? null : "The percentage is not in the quoted words.";
+  }
+  if (type === "months_of_rent") {
+    if (!/\brent\b/i.test(quote)) return "The quoted words don't mention rent.";
+    const once = /\b(?:an?|full|equal to|same as)\s+(?:the\s+|an?\s+)?(?:full\s+)?(?:monthly rent|month'?s'? rent)/i.test(quote.replace(/’/g, "'"));
+    const written = numbers.some((n) =>
+      sameAmount(n.value, value) && (n.unit === "months" || /^[\s)]*times\b/i.test(quote.slice(n.end))));
+    return written || (once && value === 1) ? null : "The number of months' rent is not in the quoted words.";
+  }
 
   const dollars = numbers.filter((n) => n.unit === "dollars");
   const candidates = dollars.length ? dollars : numbers.filter((n) => n.unit === "none");

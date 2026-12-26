@@ -5,8 +5,12 @@ import { z } from "zod";
 import { FeeCategory } from "../vendor/true-cost/types";
 import type { Clause } from "./clauses";
 import { workOutCost } from "./cost";
+import { checkVirginiaRules } from "./virginia";
 import { dollars } from "./text";
 import type { Ledger } from "./ledger";
+
+// True Cost's categories, plus the one its calculator has no use for.
+export const Category = z.enum([...FeeCategory.options, "late_fee"]);
 
 const SearchLease = z.strictObject({
   query: z.string().describe("Words to look for, such as 'parking' or 'late payment'."),
@@ -15,11 +19,14 @@ const SearchLease = z.strictObject({
 const RecordCharge = z.strictObject({
   standing: z.enum(["stated", "needs_review"]).describe("needs_review when the lease's text doesn't settle that the charge exists or how much it is; otherwise stated."),
   name: z.string().describe("Short plain name for the charge, such as 'Trash fee'. Use a different name for each charge."),
-  category: FeeCategory,
+  category: Category,
+  kind: z.enum(["scheduled", "conditional"]).describe("scheduled when its amount and timing are known and it will be paid, or the renter can opt in; conditional when it is owed only if something happens, such as paying late or leaving early."),
+  trigger: z.string().describe("For a conditional charge: what makes it due, in a few plain words to the renter. Otherwise empty."),
   clause_id: z.string().describe("ID of the clause that states the charge, exactly as given in the lease."),
   quote: z.string().describe("Words copied exactly from that clause, in one unbroken piece, that state the charge and include its amount. Empty for needs_review."),
-  amount: z.number().describe("The dollar amount written in the quote. Never a figure you worked out or the renter gave you. 0 for needs_review."),
-  timing: z.enum(["one_time", "monthly", "per_semester", "annual"]).describe("How often the charge is paid."),
+  amount_type: z.enum(["dollars", "percent_of_rent", "percent_of_balance", "months_of_rent"]).describe("How the lease writes the amount. percent_of_balance is a share of what is still owed. dollars for needs_review."),
+  amount: z.number().describe("The number written in the quote: dollars, a percentage such as 10, or a number of months' rent such as 2. Never a figure you worked out or the renter gave you. 0 for needs_review."),
+  timing: z.enum(["one_time", "monthly", "per_semester", "annual", "per_event", "per_day"]).describe("How often it is paid. per_event and per_day are for conditional charges."),
   basis: z.enum(["per_unit", "per_person"]).describe("per_person only if the lease charges each resident separately; otherwise per_unit."),
   applies: z.enum(["always", "renter_chooses", "depends_on_renter"]).describe("renter_chooses for an optional extra, such as parking the renter can decline: code asks whether they need it, so don't ask yourself. depends_on_renter when the clause applies only to some renters, such as those under 21. Ask with ask_renter first, and record the charge only if the answer means it applies."),
   reason: z.string().describe("For needs_review: what the lease leaves unsettled, in one or two sentences to the renter. Otherwise empty."),
@@ -35,9 +42,11 @@ const AskRenterInput = z.strictObject({
   clause_id: z.string().describe("ID of the clause that makes you ask."),
   quote: z.string().describe("Words copied exactly from that clause that the answer matters for."),
   charge_name: z.string().describe("Name of the charge the answer affects. Use the same name when you record it."),
-  category: FeeCategory.describe("Category of that charge."),
+  category: Category.describe("Category of that charge."),
 });
 export type AskRenterInput = z.infer<typeof AskRenterInput>;
+
+const CheckVirginiaRules = z.strictObject({});
 
 const CalculateCost = z.strictObject({
   lease_months: z.number().describe("The lease's length in months, or 0 if the lease doesn't settle it."),
@@ -72,7 +81,7 @@ const TOOLS: Record<string, Tool<unknown>> = {
   }),
   record_charge: tool({
     description:
-      "Record one fixed-dollar charge the renter will pay, or one the lease leaves unsettled. A stated charge is accepted only if the clause exists, the quote is in it word for word, and the amount is in the quote. If it is refused, you may correct it once. Needs review is final.",
+      "Record one charge the lease can make the renter pay, or one it leaves unsettled. A stated charge is accepted only if the clause exists, the quote is in it word for word, and the amount is in the quote. If it is refused, you may correct it once. Needs review is final.",
     input: RecordCharge,
     run: (input, { ledger }) => ledger.record(input),
   }),
@@ -98,6 +107,14 @@ const TOOLS: Record<string, Tool<unknown>> = {
           : `No monthly cost can be given. ${cost.reasons.join(" ")}`,
       };
     },
+  }),
+  check_virginia_rules: tool({
+    description: "Check the recorded charges and clauses against three Virginia rules on deposits, late charges and the first-page list. Call it once, after recording every charge. Code decides the results.",
+    input: CheckVirginiaRules,
+    run: (_, { ledger }) => ({
+      ok: true,
+      message: checkVirginiaRules(ledger, true).map((r) => `${r.title}: ${r.outcome}. ${r.explanation}`).join("\n"),
+    }),
   }),
 };
 

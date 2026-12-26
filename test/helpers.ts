@@ -14,6 +14,9 @@ export function charge(patch: Record<string, unknown>): ToolCall {
   return [
     "record_charge",
     {
+      kind: "scheduled",
+      trigger: "",
+      amount_type: "dollars",
       standing: "stated",
       name: "Rent",
       category: "base_rent",
@@ -55,3 +58,7 @@ export function renter(...answers: (string | null)[]) {
 export function calculateCost(patch: Record<string, unknown> = {}): ToolCall {
   return ["calculate_cost", { lease_months: 12, clause_id: "2", quote: "twelve (12) months", reason: "", ...patch }];
 }
+
+// A record_charge call for a charge owed only if something happens.
+export const conditional = (patch: Record<string, unknown>): ToolCall =>
+  charge({ kind: "conditional", timing: "per_event", ...patch });
